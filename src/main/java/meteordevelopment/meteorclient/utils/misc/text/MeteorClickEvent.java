@@ -5,8 +5,8 @@
 
 package meteordevelopment.meteorclient.utils.misc.text;
 
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.Style;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Style;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**

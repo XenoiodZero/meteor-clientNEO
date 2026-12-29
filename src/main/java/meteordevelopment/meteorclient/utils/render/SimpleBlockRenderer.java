@@ -6,46 +6,50 @@
 package meteordevelopment.meteorclient.utils.render;
 
 import meteordevelopment.meteorclient.mixininterface.IBakedQuad;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.render.*;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.BakedQuad;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
-
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+
 public class SimpleBlockRenderer {
-    private static final MatrixStack MATRICES = new MatrixStack();
+    private static final PoseStack MATRICES = new PoseStack();
     private static final Direction[] DIRECTIONS = Direction.values();
-    private static final Random RANDOM = Random.create();
+    private static final RandomSource RANDOM = RandomSource.create();
 
     private SimpleBlockRenderer() {
     }
 
     public static void renderWithBlockEntity(BlockEntity blockEntity, float tickDelta, IVertexConsumerProvider vertexConsumerProvider) {
-        vertexConsumerProvider.setOffset(blockEntity.getPos().getX(), blockEntity.getPos().getY(), blockEntity.getPos().getZ());
-        SimpleBlockRenderer.render(blockEntity.getPos(), blockEntity.getCachedState(), vertexConsumerProvider);
+        vertexConsumerProvider.setOffset(blockEntity.getBlockPos().getX(), blockEntity.getBlockPos().getY(), blockEntity.getBlockPos().getZ());
+        SimpleBlockRenderer.render(blockEntity.getBlockPos(), blockEntity.getBlockState(), vertexConsumerProvider);
 
-        BlockEntityRenderer<BlockEntity> renderer = mc.getBlockEntityRenderDispatcher().get(blockEntity);
-        if (renderer != null && blockEntity.hasWorld() && blockEntity.getType().supports(blockEntity.getCachedState())) renderer.render(blockEntity, tickDelta, MATRICES, vertexConsumerProvider, LightmapTextureManager.MAX_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV);
+        BlockEntityRenderer<BlockEntity> renderer = mc.getBlockEntityRenderDispatcher().getRenderer(blockEntity);
+        if (renderer != null && blockEntity.hasLevel() && blockEntity.getType().isValid(blockEntity.getBlockState())) renderer.render(blockEntity, tickDelta, MATRICES, vertexConsumerProvider, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         vertexConsumerProvider.setOffset(0, 0, 0);
     }
 
-    public static void render(BlockPos pos, BlockState state, VertexConsumerProvider consumerProvider) {
-        if (state.getRenderType() != BlockRenderType.MODEL) return;
+    public static void render(BlockPos pos, BlockState state, MultiBufferSource consumerProvider) {
+        if (state.getRenderShape() != RenderShape.MODEL) return;
 
-        VertexConsumer consumer = consumerProvider.getBuffer(RenderLayer.getSolid());
-        BakedModel model = mc.getBlockRenderManager().getModel(state);
-        Vec3d offset = state.getModelOffset(mc.world, pos);
+        VertexConsumer consumer = consumerProvider.getBuffer(RenderType.solid());
+        BakedModel model = mc.getBlockRenderer().getBlockModel(state);
+        Vec3 offset = state.getOffset(mc.level, pos);
 
         float offsetX = (float) offset.x;
         float offsetY = (float) offset.y;
@@ -69,7 +73,7 @@ public class SimpleBlockRenderer {
                 float y = quad.meteor$getY(j);
                 float z = quad.meteor$getZ(j);
 
-                consumer.vertex(offsetX + x, offsetY + y, offsetZ + z);
+                consumer.addVertex(offsetX + x, offsetY + y, offsetZ + z);
             }
         }
     }

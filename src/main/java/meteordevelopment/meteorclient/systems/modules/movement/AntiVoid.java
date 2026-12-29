@@ -46,7 +46,7 @@ public class AntiVoid extends Module {
 
     @EventHandler
     private void onPreTick(TickEvent.Pre event) {
-        int minY = mc.world.getBottomY();
+        int minY = mc.level.getMinBuildHeight();
 
         if (mc.player.getY() > minY || mc.player.getY() < minY - 15) {
             if (hasRun && mode.get() == Mode.Flight && Modules.get().isActive(Flight.class)) {
@@ -61,7 +61,7 @@ public class AntiVoid extends Module {
                 if (!Modules.get().isActive(Flight.class)) Modules.get().get(Flight.class).toggle();
                 hasRun = true;
             }
-            case Jump -> mc.player.jump();
+            case Jump -> mc.player.jumpFromGround();
         }
     }
 

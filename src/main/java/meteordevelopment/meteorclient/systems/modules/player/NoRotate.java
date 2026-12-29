@@ -10,7 +10,7 @@ import meteordevelopment.meteorclient.mixin.PlayerPositionLookS2CPacketAccessor;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 
 public class NoRotate extends Module {
     public NoRotate() {
@@ -19,9 +19,9 @@ public class NoRotate extends Module {
 
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
-        if (event.packet instanceof PlayerPositionLookS2CPacket) {
-            ((PlayerPositionLookS2CPacketAccessor) event.packet).setPitch(mc.player.getPitch());
-            ((PlayerPositionLookS2CPacketAccessor) event.packet).setYaw(mc.player.getYaw());
+        if (event.packet instanceof ClientboundPlayerPositionPacket) {
+            ((PlayerPositionLookS2CPacketAccessor) event.packet).setPitch(mc.player.getXRot());
+            ((PlayerPositionLookS2CPacketAccessor) event.packet).setYaw(mc.player.getYRot());
         }
     }
 }

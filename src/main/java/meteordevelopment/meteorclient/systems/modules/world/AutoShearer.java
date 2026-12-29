@@ -17,10 +17,10 @@ import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.passive.SheepEntity;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.item.Items;
 
 public class AutoShearer extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -48,7 +48,7 @@ public class AutoShearer extends Module {
     );
 
     private Entity entity;
-    private Hand hand;
+    private InteractionHand hand;
 
     public AutoShearer() {
         super(Categories.World, "auto-shearer", "Automatically shears sheep.");
@@ -63,10 +63,10 @@ public class AutoShearer extends Module {
     private void onTick(TickEvent.Pre event) {
         entity = null;
 
-        for (Entity entity : mc.world.getEntities()) {
-            if (!(entity instanceof SheepEntity) || ((SheepEntity) entity).isSheared() || ((SheepEntity) entity).isBaby() || !PlayerUtils.isWithin(entity, distance.get())) continue;
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof Sheep) || ((Sheep) entity).isSheared() || ((Sheep) entity).isBaby() || !PlayerUtils.isWithin(entity, distance.get())) continue;
 
-            FindItemResult findShear = InvUtils.findInHotbar(itemStack -> itemStack.getItem() == Items.SHEARS && (!antiBreak.get() || itemStack.getDamage() < itemStack.getMaxDamage() - 1));
+            FindItemResult findShear = InvUtils.findInHotbar(itemStack -> itemStack.getItem() == Items.SHEARS && (!antiBreak.get() || itemStack.getDamageValue() < itemStack.getMaxDamage() - 1));
             if (!InvUtils.swap(findShear.slot(), true)) return;
 
             this.hand = findShear.getHand();
@@ -80,7 +80,7 @@ public class AutoShearer extends Module {
     }
 
     private void interact() {
-        mc.interactionManager.interactEntity(mc.player, entity, hand);
+        mc.gameMode.interact(mc.player, entity, hand);
         InvUtils.swapBack();
     }
 }

@@ -5,45 +5,45 @@
 
 package meteordevelopment.meteorclient.utils.tooltip;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.tooltip.TooltipComponent;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.DiffuseLighting;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.entity.BannerBlockEntityRenderer;
-import net.minecraft.client.render.entity.model.EntityModelLayers;
-import net.minecraft.client.render.model.ModelLoader;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.BannerPatternsComponent;
-import net.minecraft.item.BannerItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.DyeColor;
-
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
-public class BannerTooltipComponent implements MeteorTooltipData, TooltipComponent {
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BannerRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.ModelBakery;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.BannerItem;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
+
+public class BannerTooltipComponent implements MeteorTooltipData, ClientTooltipComponent {
     private final DyeColor color;
-    private final BannerPatternsComponent patterns;
+    private final BannerPatternLayers patterns;
     private final ModelPart bannerField;
 
     // should only be used when the ItemStack is a banner
     public BannerTooltipComponent(ItemStack banner) {
         this.color = ((BannerItem) banner.getItem()).getColor();
-        this.patterns = banner.getOrDefault(DataComponentTypes.BANNER_PATTERNS, BannerPatternsComponent.DEFAULT);
-        this.bannerField = mc.getEntityModelLoader().getModelPart(EntityModelLayers.BANNER).getChild("flag");
+        this.patterns = banner.getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY);
+        this.bannerField = mc.getEntityModels().bakeLayer(ModelLayers.BANNER).getChild("flag");
     }
 
-    public BannerTooltipComponent(DyeColor color, BannerPatternsComponent patterns) {
+    public BannerTooltipComponent(DyeColor color, BannerPatternLayers patterns) {
         this.color = color;
         this.patterns = patterns;
-        this.bannerField = mc.getEntityModelLoader().getModelPart(EntityModelLayers.BANNER).getChild("flag");
+        this.bannerField = mc.getEntityModels().bakeLayer(ModelLayers.BANNER).getChild("flag");
     }
 
     @Override
-    public TooltipComponent getComponent() {
+    public ClientTooltipComponent getComponent() {
         return this;
     }
 
@@ -53,42 +53,42 @@ public class BannerTooltipComponent implements MeteorTooltipData, TooltipCompone
     }
 
     @Override
-    public int getWidth(TextRenderer textRenderer) {
+    public int getWidth(Font textRenderer) {
         return 16 * 5;
     }
 
     @Override
-    public void drawItems(TextRenderer textRenderer, int x, int y, DrawContext context) {
-        DiffuseLighting.disableGuiDepthLighting();
-        MatrixStack matrices = context.getMatrices();
-        matrices.push();
+    public void renderImage(Font textRenderer, int x, int y, GuiGraphics context) {
+        Lighting.setupForFlatItems();
+        PoseStack matrices = context.pose();
+        matrices.pushPose();
         matrices.translate(x + 8, y + 8, 0);
 
-        matrices.push();
+        matrices.pushPose();
         matrices.translate(0.5, 16, 0);
         matrices.scale(6, -6, 1);
         matrices.scale(2, -2, -2);
-        matrices.push();
+        matrices.pushPose();
         matrices.translate(2.5, 8.5, 0);
         matrices.scale(5, 5, 5);
-        VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
-        bannerField.pitch = 0f;
-        bannerField.pivotY = -32f;
-        BannerBlockEntityRenderer.renderCanvas(
+        MultiBufferSource.BufferSource immediate = mc.renderBuffers().bufferSource();
+        bannerField.xRot = 0f;
+        bannerField.y = -32f;
+        BannerRenderer.renderPatterns(
             matrices,
             immediate,
             0xF000F0,
-            OverlayTexture.DEFAULT_UV,
+            OverlayTexture.NO_OVERLAY,
             bannerField,
-            ModelLoader.BANNER_BASE,
+            ModelBakery.BANNER_BASE,
             true,
             color,
             patterns
         );
-        matrices.pop();
-        matrices.pop();
-        immediate.draw();
-        matrices.pop();
-        DiffuseLighting.enableGuiDepthLighting();
+        matrices.popPose();
+        matrices.popPose();
+        immediate.endBatch();
+        matrices.popPose();
+        Lighting.setupFor3DItems();
     }
 }

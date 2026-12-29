@@ -5,24 +5,23 @@
 
 package meteordevelopment.meteorclient.mixin;
 
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
-
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Map;
+import net.minecraft.client.KeyMapping;
 
-@Mixin(KeyBinding.class)
+@Mixin(KeyMapping.class)
 public interface KeyBindingAccessor {
-    @Accessor("CATEGORY_ORDER_MAP")
+    @Accessor("CATEGORY_SORT_ORDER")
     static Map<String, Integer> getCategoryOrderMap() { return null; }
 
-    @Accessor("boundKey")
-    InputUtil.Key getKey();
+    @Accessor("key")
+    InputConstants.Key getKey();
 
-    @Accessor("timesPressed")
+    @Accessor("clickCount")
     int meteor$getTimesPressed();
 
-    @Accessor("timesPressed")
+    @Accessor("clickCount")
     void meteor$setTimesPressed(int timesPressed);
 }

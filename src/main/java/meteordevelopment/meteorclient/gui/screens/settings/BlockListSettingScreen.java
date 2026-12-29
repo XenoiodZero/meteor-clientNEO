@@ -11,19 +11,18 @@ import meteordevelopment.meteorclient.mixin.IdentifierAccessor;
 import meteordevelopment.meteorclient.settings.BlockListSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.utils.misc.Names;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import java.util.List;
 import java.util.function.Predicate;
 
 public class BlockListSettingScreen extends RegistryListSettingScreen<Block> {
-    private static final Identifier ID = Identifier.of("minecraft", "");
+    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("minecraft", "");
 
     public BlockListSettingScreen(GuiTheme theme, Setting<List<Block>> setting) {
-        super(theme, "Select Blocks", setting, setting.get(), Registries.BLOCK);
+        super(theme, "Select Blocks", setting, setting.get(), BuiltInRegistries.BLOCK);
     }
 
     @Override
@@ -36,7 +35,7 @@ public class BlockListSettingScreen extends RegistryListSettingScreen<Block> {
 
     @Override
     protected WWidget getValueWidget(Block value) {
-        return theme.itemWithLabel(value.asItem().getDefaultStack(), getValueName(value));
+        return theme.itemWithLabel(value.asItem().getDefaultInstance(), getValueName(value));
     }
 
     @Override
@@ -46,15 +45,15 @@ public class BlockListSettingScreen extends RegistryListSettingScreen<Block> {
 
     @Override
     protected boolean skipValue(Block value) {
-        return Registries.BLOCK.getId(value).getPath().endsWith("_wall_banner");
+        return BuiltInRegistries.BLOCK.getKey(value).getPath().endsWith("_wall_banner");
     }
 
     @Override
     protected Block getAdditionalValue(Block value) {
-        String path = Registries.BLOCK.getId(value).getPath();
+        String path = BuiltInRegistries.BLOCK.getKey(value).getPath();
         if (!path.endsWith("_banner")) return null;
 
         ((IdentifierAccessor) (Object) ID).setPath(path.substring(0, path.length() - 6) + "wall_banner");
-        return Registries.BLOCK.get(ID);
+        return BuiltInRegistries.BLOCK.get(ID);
     }
 }

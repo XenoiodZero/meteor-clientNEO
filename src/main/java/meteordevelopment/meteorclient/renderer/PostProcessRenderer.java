@@ -5,12 +5,12 @@
 
 package meteordevelopment.meteorclient.renderer;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import meteordevelopment.meteorclient.utils.PreInit;
-import net.minecraft.client.util.math.MatrixStack;
 
 public class PostProcessRenderer {
     private static Mesh mesh;
-    private static final MatrixStack matrices = new MatrixStack();
+    private static final PoseStack matrices = new PoseStack();
 
     private PostProcessRenderer() {
     }

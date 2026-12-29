@@ -9,19 +9,19 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Lifecycle;
 import it.unimi.dsi.fastutil.objects.ObjectIterators;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtString;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.SimpleRegistry;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.entry.RegistryEntryList;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -67,7 +67,7 @@ public class StorageBlockListSetting extends Setting<List<BlockEntityType<?>>> {
 
         try {
             for (String value : values) {
-                BlockEntityType<?> block = parseId(Registries.BLOCK_ENTITY_TYPE, value);
+                BlockEntityType<?> block = parseId(BuiltInRegistries.BLOCK_ENTITY_TYPE, value);
                 if (block != null) blocks.add(block);
             }
         } catch (Exception ignored) {}
@@ -81,16 +81,16 @@ public class StorageBlockListSetting extends Setting<List<BlockEntityType<?>>> {
     }
 
     @Override
-    public Iterable<Identifier> getIdentifierSuggestions() {
-        return Registries.BLOCK_ENTITY_TYPE.getIds();
+    public Iterable<ResourceLocation> getIdentifierSuggestions() {
+        return BuiltInRegistries.BLOCK_ENTITY_TYPE.keySet();
     }
 
     @Override
-    public NbtCompound save(NbtCompound tag) {
-        NbtList valueTag = new NbtList();
+    public CompoundTag save(CompoundTag tag) {
+        ListTag valueTag = new ListTag();
         for (BlockEntityType<?> type : get()) {
-            Identifier id = Registries.BLOCK_ENTITY_TYPE.getId(type);
-            if (id != null) valueTag.add(NbtString.of(id.toString()));
+            ResourceLocation id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type);
+            if (id != null) valueTag.add(StringTag.valueOf(id.toString()));
         }
         tag.put("value", valueTag);
 
@@ -98,12 +98,12 @@ public class StorageBlockListSetting extends Setting<List<BlockEntityType<?>>> {
     }
 
     @Override
-    public List<BlockEntityType<?>> load(NbtCompound tag) {
+    public List<BlockEntityType<?>> load(CompoundTag tag) {
         get().clear();
 
-        NbtList valueTag = tag.getList("value", 8);
-        for (NbtElement tagI : valueTag) {
-            BlockEntityType<?> type = Registries.BLOCK_ENTITY_TYPE.get(Identifier.of(tagI.asString()));
+        ListTag valueTag = tag.getList("value", 8);
+        for (Tag tagI : valueTag) {
+            BlockEntityType<?> type = BuiltInRegistries.BLOCK_ENTITY_TYPE.get(ResourceLocation.parse(tagI.getAsString()));
             if (type != null) get().add(type);
         }
 
@@ -125,9 +125,9 @@ public class StorageBlockListSetting extends Setting<List<BlockEntityType<?>>> {
         }
     }
 
-    private static class SRegistry extends SimpleRegistry<BlockEntityType<?>> {
+    private static class SRegistry extends MappedRegistry<BlockEntityType<?>> {
         public SRegistry() {
-            super(RegistryKey.ofRegistry(MeteorClient.identifier("storage-blocks")), Lifecycle.stable());
+            super(ResourceKey.createRegistryKey(MeteorClient.identifier("storage-blocks")), Lifecycle.stable());
         }
 
         @Override
@@ -137,55 +137,55 @@ public class StorageBlockListSetting extends Setting<List<BlockEntityType<?>>> {
 
         @Nullable
         @Override
-        public Identifier getId(BlockEntityType<?> entry) {
+        public ResourceLocation getKey(BlockEntityType<?> entry) {
             return null;
         }
 
         @Override
-        public Optional<RegistryKey<BlockEntityType<?>>> getKey(BlockEntityType<?> entry) {
+        public Optional<ResourceKey<BlockEntityType<?>>> getResourceKey(BlockEntityType<?> entry) {
             return Optional.empty();
         }
 
         @Override
-        public int getRawId(@Nullable BlockEntityType<?> entry) {
+        public int getId(@Nullable BlockEntityType<?> entry) {
             return 0;
         }
 
         @Nullable
         @Override
-        public BlockEntityType<?> get(@Nullable RegistryKey<BlockEntityType<?>> key) {
+        public BlockEntityType<?> get(@Nullable ResourceKey<BlockEntityType<?>> key) {
             return null;
         }
 
         @Nullable
         @Override
-        public BlockEntityType<?> get(@Nullable Identifier id) {
+        public BlockEntityType<?> get(@Nullable ResourceLocation id) {
             return null;
         }
 
         @Override
-        public Lifecycle getLifecycle() {
+        public Lifecycle registryLifecycle() {
             return null;
         }
 
         @Override
-        public Set<Identifier> getIds() {
+        public Set<ResourceLocation> keySet() {
             return null;
         }
 
         @Override
-        public BlockEntityType<?> getOrThrow(int index) {
-            return super.getOrThrow(index);
+        public BlockEntityType<?> byIdOrThrow(int index) {
+            return super.byIdOrThrow(index);
         }
 
         @Override
-        public boolean containsId(Identifier id) {
+        public boolean containsKey(ResourceLocation id) {
             return false;
         }
 
         @Nullable
         @Override
-        public BlockEntityType<?> get(int index) {
+        public BlockEntityType<?> byId(int index) {
             return null;
         }
 
@@ -196,17 +196,17 @@ public class StorageBlockListSetting extends Setting<List<BlockEntityType<?>>> {
         }
 
         @Override
-        public boolean contains(RegistryKey<BlockEntityType<?>> key) {
+        public boolean containsKey(ResourceKey<BlockEntityType<?>> key) {
             return false;
         }
 
         @Override
-        public Set<Map.Entry<RegistryKey<BlockEntityType<?>>, BlockEntityType<?>>> getEntrySet() {
+        public Set<Map.Entry<ResourceKey<BlockEntityType<?>>, BlockEntityType<?>>> entrySet() {
             return null;
         }
 
         @Override
-        public Optional<RegistryEntry.Reference<BlockEntityType<?>>> getRandom(net.minecraft.util.math.random.Random random) {
+        public Optional<Holder.Reference<BlockEntityType<?>>> getRandom(net.minecraft.util.RandomSource random) {
             return Optional.empty();
         }
 
@@ -216,57 +216,57 @@ public class StorageBlockListSetting extends Setting<List<BlockEntityType<?>>> {
         }
 
         @Override
-        public RegistryEntry.Reference<BlockEntityType<?>> createEntry(BlockEntityType<?> value) {
+        public Holder.Reference<BlockEntityType<?>> createIntrusiveHolder(BlockEntityType<?> value) {
             return null;
         }
 
         @Override
-        public Optional<RegistryEntry.Reference<BlockEntityType<?>>> getEntry(int rawId) {
+        public Optional<Holder.Reference<BlockEntityType<?>>> getHolder(int rawId) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<RegistryEntry.Reference<BlockEntityType<?>>> getEntry(RegistryKey<BlockEntityType<?>> key) {
+        public Optional<Holder.Reference<BlockEntityType<?>>> getHolder(ResourceKey<BlockEntityType<?>> key) {
             return Optional.empty();
         }
 
         @Override
-        public Stream<RegistryEntry.Reference<BlockEntityType<?>>> streamEntries() {
+        public Stream<Holder.Reference<BlockEntityType<?>>> holders() {
             return null;
         }
 
         @Override
-        public Optional<RegistryEntryList.Named<BlockEntityType<?>>> getEntryList(TagKey<BlockEntityType<?>> tag) {
+        public Optional<HolderSet.Named<BlockEntityType<?>>> getTag(TagKey<BlockEntityType<?>> tag) {
             return Optional.empty();
         }
 
         @Override
-        public RegistryEntryList.Named<BlockEntityType<?>> getOrCreateEntryList(TagKey<BlockEntityType<?>> tag) {
+        public HolderSet.Named<BlockEntityType<?>> getOrCreateTag(TagKey<BlockEntityType<?>> tag) {
             return null;
         }
 
         @Override
-        public Stream<Pair<TagKey<BlockEntityType<?>>, RegistryEntryList.Named<BlockEntityType<?>>>> streamTagsAndEntries() {
+        public Stream<Pair<TagKey<BlockEntityType<?>>, HolderSet.Named<BlockEntityType<?>>>> getTags() {
             return null;
         }
 
         @Override
-        public Stream<TagKey<BlockEntityType<?>>> streamTags() {
+        public Stream<TagKey<BlockEntityType<?>>> getTagNames() {
             return null;
         }
 
         @Override
-        public void clearTags() {
+        public void resetTags() {
 
         }
 
         @Override
-        public void populateTags(Map<TagKey<BlockEntityType<?>>, List<RegistryEntry<BlockEntityType<?>>>> tagEntries) {
+        public void bindTags(Map<TagKey<BlockEntityType<?>>, List<Holder<BlockEntityType<?>>>> tagEntries) {
 
         }
 
         @Override
-        public Set<RegistryKey<BlockEntityType<?>>> getKeys() {
+        public Set<ResourceKey<BlockEntityType<?>>> registryKeySet() {
             return null;
         }
     }

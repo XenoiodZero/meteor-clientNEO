@@ -16,8 +16,8 @@ import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.VehicleMoveS2CPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
+import net.minecraft.world.phys.Vec3;
 
 public class BoatFly extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -63,26 +63,26 @@ public class BoatFly extends Module {
     private void onBoatMove(BoatMoveEvent event) {
         if (event.boat.getControllingPassenger() != mc.player) return;
 
-        event.boat.setYaw(mc.player.getYaw());
+        event.boat.setYRot(mc.player.getYRot());
 
         // Horizontal movement
-        Vec3d vel = PlayerUtils.getHorizontalVelocity(speed.get());
-        double velX = vel.getX();
+        Vec3 vel = PlayerUtils.getHorizontalVelocity(speed.get());
+        double velX = vel.x();
         double velY = 0;
-        double velZ = vel.getZ();
+        double velZ = vel.z();
 
         // Vertical movement
-        if (mc.options.jumpKey.isPressed()) velY += verticalSpeed.get() / 20;
-        if (mc.options.sprintKey.isPressed()) velY -= verticalSpeed.get() / 20;
+        if (mc.options.keyJump.isDown()) velY += verticalSpeed.get() / 20;
+        if (mc.options.keySprint.isDown()) velY -= verticalSpeed.get() / 20;
         else velY -= fallSpeed.get() / 20;
 
         // Apply velocity
-        ((IVec3d) event.boat.getVelocity()).set(velX, velY, velZ);
+        ((IVec3d) event.boat.getDeltaMovement()).set(velX, velY, velZ);
     }
 
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
-        if (event.packet instanceof VehicleMoveS2CPacket && cancelServerPackets.get()) {
+        if (event.packet instanceof ClientboundMoveVehiclePacket && cancelServerPackets.get()) {
             event.cancel();
         }
     }

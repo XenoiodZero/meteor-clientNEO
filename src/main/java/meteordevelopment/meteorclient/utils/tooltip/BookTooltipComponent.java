@@ -6,26 +6,26 @@
 package meteordevelopment.meteorclient.utils.tooltip;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.tooltip.TooltipComponent;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 
-public class BookTooltipComponent implements TooltipComponent, MeteorTooltipData {
-    private static final Identifier TEXTURE_BOOK_BACKGROUND = Identifier.of("textures/gui/book.png");
+public class BookTooltipComponent implements ClientTooltipComponent, MeteorTooltipData {
+    private static final ResourceLocation TEXTURE_BOOK_BACKGROUND = ResourceLocation.parse("textures/gui/book.png");
 
-    private final Text page;
+    private final Component page;
 
-    public BookTooltipComponent(Text page) {
+    public BookTooltipComponent(Component page) {
         this.page = page;
     }
 
     @Override
-    public TooltipComponent getComponent() {
+    public ClientTooltipComponent getComponent() {
         return this;
     }
 
@@ -35,26 +35,26 @@ public class BookTooltipComponent implements TooltipComponent, MeteorTooltipData
     }
 
     @Override
-    public int getWidth(TextRenderer textRenderer) {
+    public int getWidth(Font textRenderer) {
         return 112;
     }
 
     @Override
-    public void drawItems(TextRenderer textRenderer, int x, int y, DrawContext context) {
+    public void renderImage(Font textRenderer, int x, int y, GuiGraphics context) {
         // Background
-        RenderSystem.setShader(GameRenderer::getPositionTexProgram);
-        context.drawTexture(TEXTURE_BOOK_BACKGROUND, x, y, 0, 12, 0, 112, 134, 179, 179);
+        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        context.blit(TEXTURE_BOOK_BACKGROUND, x, y, 0, 12, 0, 112, 134, 179, 179);
 
         // Content
-        MatrixStack matrices = context.getMatrices();
-        matrices.push();
+        PoseStack matrices = context.pose();
+        matrices.pushPose();
         matrices.translate(x + 16, y + 12, 1);
         matrices.scale(0.7f, 0.7f, 1f);
         int offset = 0;
-        for (OrderedText line : textRenderer.wrapLines(page, 112)) {
-            context.drawText(textRenderer, line, 0, offset, 0x000000, false);
+        for (FormattedCharSequence line : textRenderer.split(page, 112)) {
+            context.drawString(textRenderer, line, 0, offset, 0x000000, false);
             offset += 8;
         }
-        matrices.pop();
+        matrices.popPose();
     }
 }

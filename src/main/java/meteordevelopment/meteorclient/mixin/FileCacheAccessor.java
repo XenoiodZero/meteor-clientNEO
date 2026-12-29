@@ -5,14 +5,14 @@
 
 package meteordevelopment.meteorclient.mixin;
 
-import net.minecraft.client.texture.PlayerSkinProvider;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.nio.file.Path;
+import net.minecraft.client.resources.SkinManager;
 
-@Mixin(PlayerSkinProvider.FileCache.class)
+@Mixin(SkinManager.TextureCache.class)
 public interface FileCacheAccessor {
-    @Accessor
+    @Accessor("root")
     Path getDirectory();
 }

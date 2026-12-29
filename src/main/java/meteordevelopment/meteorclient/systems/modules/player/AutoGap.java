@@ -22,14 +22,13 @@ import meteordevelopment.meteorclient.systems.modules.combat.KillAura;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.entry.RegistryEntry;
-
+import net.minecraft.core.Holder;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -137,7 +136,7 @@ public class AutoGap extends Module {
             // If we are eating check if we should still be still eating
             if (shouldEat()) {
                 // Check if the item in current slot is not gap or egap
-                if (isNotGapOrEGap(mc.player.getInventory().getStack(slot))) {
+                if (isNotGapOrEGap(mc.player.getInventory().getItem(slot))) {
                     // If not try finding a new slot
                     int slot = findSlot();
 
@@ -178,7 +177,7 @@ public class AutoGap extends Module {
     }
 
     private void startEating() {
-        prevSlot = mc.player.getInventory().selectedSlot;
+        prevSlot = mc.player.getInventory().selected;
         eat();
 
         // Pause auras
@@ -234,7 +233,7 @@ public class AutoGap extends Module {
     }
 
     private void setPressed(boolean pressed) {
-        mc.options.useKey.setPressed(pressed);
+        mc.options.keyUse.setDown(pressed);
     }
 
     private void changeSlot(int slot) {
@@ -251,19 +250,19 @@ public class AutoGap extends Module {
     }
 
     private boolean shouldEatPotions() {
-        Map<RegistryEntry<StatusEffect>, StatusEffectInstance> effects = mc.player.getActiveStatusEffects();
+        Map<Holder<MobEffect>, MobEffectInstance> effects = mc.player.getActiveEffectsMap();
 
         // Regeneration
-        if (potionsRegeneration.get() && !effects.containsKey(StatusEffects.REGENERATION)) return true;
+        if (potionsRegeneration.get() && !effects.containsKey(MobEffects.REGENERATION)) return true;
 
         // Fire resistance
-        if (potionsFireResistance.get() && !effects.containsKey(StatusEffects.FIRE_RESISTANCE)) {
+        if (potionsFireResistance.get() && !effects.containsKey(MobEffects.FIRE_RESISTANCE)) {
             requiresEGap = true;
             return true;
         }
 
         // Absorption
-        if (potionsResistance.get() && !effects.containsKey(StatusEffects.RESISTANCE)) {
+        if (potionsResistance.get() && !effects.containsKey(MobEffects.DAMAGE_RESISTANCE)) {
             requiresEGap = true;
             return true;
         }
@@ -284,7 +283,7 @@ public class AutoGap extends Module {
 
         for (int i = 0; i < 9; i++) {
             // Skip if item stack is empty
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (stack.isEmpty()) continue;
 
             // Skip if item isn't a gap or egap

@@ -17,26 +17,46 @@ import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.block.*;
-import net.minecraft.block.enums.BlockHalf;
-import net.minecraft.block.enums.SlabType;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.effect.StatusEffectUtil;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.LightType;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.AirBlock;
+import net.minecraft.world.level.block.AnvilBlock;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.BasePressurePlateBlock;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.CartographyTableBlock;
+import net.minecraft.world.level.block.CraftingTableBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.GrindstoneBlock;
+import net.minecraft.world.level.block.LoomBlock;
+import net.minecraft.world.level.block.NoteBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.StonecutterBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -77,22 +97,22 @@ public class BlockUtils {
 
     public static boolean place(BlockPos blockPos, FindItemResult findItemResult, boolean rotate, int rotationPriority, boolean swingHand, boolean checkEntities, boolean swapBack) {
         if (findItemResult.isOffhand()) {
-            return place(blockPos, Hand.OFF_HAND, mc.player.getInventory().selectedSlot, rotate, rotationPriority, swingHand, checkEntities, swapBack);
+            return place(blockPos, InteractionHand.OFF_HAND, mc.player.getInventory().selected, rotate, rotationPriority, swingHand, checkEntities, swapBack);
         } else if (findItemResult.isHotbar()) {
-            return place(blockPos, Hand.MAIN_HAND, findItemResult.slot(), rotate, rotationPriority, swingHand, checkEntities, swapBack);
+            return place(blockPos, InteractionHand.MAIN_HAND, findItemResult.slot(), rotate, rotationPriority, swingHand, checkEntities, swapBack);
         }
         return false;
     }
 
-    public static boolean place(BlockPos blockPos, Hand hand, int slot, boolean rotate, int rotationPriority, boolean swingHand, boolean checkEntities, boolean swapBack) {
+    public static boolean place(BlockPos blockPos, InteractionHand hand, int slot, boolean rotate, int rotationPriority, boolean swingHand, boolean checkEntities, boolean swapBack) {
         if (slot < 0 || slot > 8) return false;
 
         Block toPlace = Blocks.OBSIDIAN;
-        ItemStack i = hand == Hand.MAIN_HAND ? mc.player.getInventory().getStack(slot) : mc.player.getInventory().getStack(SlotUtils.OFFHAND);
+        ItemStack i = hand == InteractionHand.MAIN_HAND ? mc.player.getInventory().getItem(slot) : mc.player.getInventory().getItem(SlotUtils.OFFHAND);
         if (i.getItem() instanceof BlockItem blockItem) toPlace = blockItem.getBlock();
         if (!canPlaceBlock(blockPos, checkEntities, toPlace)) return false;
 
-        Vec3d hitPos = Vec3d.ofCenter(blockPos);
+        Vec3 hitPos = Vec3.atCenterOf(blockPos);
 
         BlockPos neighbour;
         Direction side = getPlaceSide(blockPos);
@@ -101,8 +121,8 @@ public class BlockUtils {
             side = Direction.UP;
             neighbour = blockPos;
         } else {
-            neighbour = blockPos.offset(side);
-            hitPos = hitPos.add(side.getOffsetX() * 0.5, side.getOffsetY() * 0.5, side.getOffsetZ() * 0.5);
+            neighbour = blockPos.relative(side);
+            hitPos = hitPos.add(side.getStepX() * 0.5, side.getStepY() * 0.5, side.getStepZ() * 0.5);
         }
 
         BlockHitResult bhr = new BlockHitResult(hitPos, side.getOpposite(), neighbour, false);
@@ -127,31 +147,31 @@ public class BlockUtils {
         return true;
     }
 
-    public static void interact(BlockHitResult blockHitResult, Hand hand, boolean swing) {
-        boolean wasSneaking = mc.player.input.sneaking;
-        mc.player.input.sneaking = false;
+    public static void interact(BlockHitResult blockHitResult, InteractionHand hand, boolean swing) {
+        boolean wasSneaking = mc.player.input.shiftKeyDown;
+        mc.player.input.shiftKeyDown = false;
 
-        ActionResult result = mc.interactionManager.interactBlock(mc.player, hand, blockHitResult);
+        InteractionResult result = mc.gameMode.useItemOn(mc.player, hand, blockHitResult);
 
-        if (result.shouldSwingHand()) {
-            if (swing) mc.player.swingHand(hand);
-            else mc.getNetworkHandler().sendPacket(new HandSwingC2SPacket(hand));
+        if (result.shouldSwing()) {
+            if (swing) mc.player.swing(hand);
+            else mc.getConnection().send(new ServerboundSwingPacket(hand));
         }
 
-        mc.player.input.sneaking = wasSneaking;
+        mc.player.input.shiftKeyDown = wasSneaking;
     }
 
     public static boolean canPlaceBlock(BlockPos blockPos, boolean checkEntities, Block block) {
         if (blockPos == null) return false;
 
         // Check y level
-        if (!World.isValid(blockPos)) return false;
+        if (!Level.isInSpawnableBounds(blockPos)) return false;
 
         // Check if current block is replaceable
-        if (!mc.world.getBlockState(blockPos).isReplaceable()) return false;
+        if (!mc.level.getBlockState(blockPos).canBeReplaced()) return false;
 
         // Check if intersects entities
-        return !checkEntities || mc.world.canPlace(block.getDefaultState(), blockPos, ShapeContext.absent());
+        return !checkEntities || mc.level.isUnobstructed(block.defaultBlockState(), blockPos, CollisionContext.empty());
     }
 
     public static boolean canPlace(BlockPos blockPos, boolean checkEntities) {
@@ -163,13 +183,13 @@ public class BlockUtils {
     }
 
     public static Direction getPlaceSide(BlockPos blockPos) {
-        Vec3d lookVec = blockPos.toCenterPos().subtract(mc.player.getEyePos());
+        Vec3 lookVec = blockPos.getCenter().subtract(mc.player.getEyePosition());
         double bestRelevancy = -Double.MAX_VALUE;
         Direction bestSide = null;
 
         for (Direction side : Direction.values()) {
-            BlockPos neighbor = blockPos.offset(side);
-            BlockState state = mc.world.getBlockState(neighbor);
+            BlockPos neighbor = blockPos.relative(side);
+            BlockState state = mc.level.getBlockState(neighbor);
 
             // Check if neighbour isn't empty
             if (state.isAir() || isClickable(state.getBlock())) continue;
@@ -177,7 +197,7 @@ public class BlockUtils {
             // Check if neighbour is a fluid
             if (!state.getFluidState().isEmpty()) continue;
 
-            double relevancy = side.getAxis().choose(lookVec.getX(), lookVec.getY(), lookVec.getZ()) * side.getDirection().offset();
+            double relevancy = side.getAxis().choose(lookVec.x(), lookVec.y(), lookVec.z()) * side.getAxisDirection().getStep();
             if (relevancy > bestRelevancy) {
                 bestRelevancy = relevancy;
                 bestSide = side;
@@ -188,16 +208,16 @@ public class BlockUtils {
     }
 
     public static Direction getClosestPlaceSide(BlockPos blockPos) {
-        return getClosestPlaceSide(blockPos, mc.player.getEyePos());
+        return getClosestPlaceSide(blockPos, mc.player.getEyePosition());
     }
 
-    public static Direction getClosestPlaceSide(BlockPos blockPos, Vec3d pos) {
+    public static Direction getClosestPlaceSide(BlockPos blockPos, Vec3 pos) {
         Direction closestSide = null;
         double closestDistance = Double.MAX_VALUE;
 
         for (Direction side : Direction.values()) {
-            BlockPos neighbor = blockPos.offset(side);
-            BlockState state = mc.world.getBlockState(neighbor);
+            BlockPos neighbor = blockPos.relative(side);
+            BlockState state = mc.level.getBlockState(neighbor);
 
             // Check if neighbour isn't empty
             if (state.isAir() || isClickable(state.getBlock())) continue;
@@ -205,7 +225,7 @@ public class BlockUtils {
             // Check if neighbour is a fluid
             if (!state.getFluidState().isEmpty()) continue;
 
-            double distance = pos.squaredDistanceTo(neighbor.getX(), neighbor.getY(), neighbor.getZ());
+            double distance = pos.distanceToSqr(neighbor.getX(), neighbor.getY(), neighbor.getZ());
             if (distance < closestDistance) {
                 closestDistance = distance;
                 closestSide = side;
@@ -226,7 +246,7 @@ public class BlockUtils {
     private static void onTickPost(TickEvent.Post event) {
         if (!breakingThisTick && breaking) {
             breaking = false;
-            if (mc.interactionManager != null) mc.interactionManager.cancelBlockBreaking();
+            if (mc.gameMode != null) mc.gameMode.stopDestroyBlock();
         }
     }
 
@@ -234,10 +254,10 @@ public class BlockUtils {
      * Needs to be used in {@link TickEvent.Pre}
      */
     public static boolean breakBlock(BlockPos blockPos, boolean swing) {
-        if (!canBreak(blockPos, mc.world.getBlockState(blockPos))) return false;
+        if (!canBreak(blockPos, mc.level.getBlockState(blockPos))) return false;
 
         // Creating new instance of block pos because minecraft assigns the parameter to a field, and we don't want it to change when it has been stored in a field somewhere
-        BlockPos pos = blockPos instanceof BlockPos.Mutable ? new BlockPos(blockPos) : blockPos;
+        BlockPos pos = blockPos instanceof BlockPos.MutableBlockPos ? new BlockPos(blockPos) : blockPos;
 
         InstantRebreak ir = Modules.get().get(InstantRebreak.class);
         if (ir != null && ir.isActive() && ir.blockPos.equals(pos) && ir.shouldMine()) {
@@ -245,12 +265,12 @@ public class BlockUtils {
             return true;
         }
 
-        if (mc.interactionManager.isBreakingBlock())
-            mc.interactionManager.updateBlockBreakingProgress(pos, getDirection(blockPos));
-        else mc.interactionManager.attackBlock(pos, getDirection(blockPos));
+        if (mc.gameMode.isDestroying())
+            mc.gameMode.continueDestroyBlock(pos, getDirection(blockPos));
+        else mc.gameMode.startDestroyBlock(pos, getDirection(blockPos));
 
-        if (swing) mc.player.swingHand(Hand.MAIN_HAND);
-        else mc.getNetworkHandler().sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
+        if (swing) mc.player.swing(InteractionHand.MAIN_HAND);
+        else mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
 
         breaking = true;
         breakingThisTick = true;
@@ -259,12 +279,12 @@ public class BlockUtils {
     }
 
     public static boolean canBreak(BlockPos blockPos, BlockState state) {
-        if (!mc.player.isCreative() && state.getHardness(mc.world, blockPos) < 0) return false;
-        return state.getOutlineShape(mc.world, blockPos) != VoxelShapes.empty();
+        if (!mc.player.isCreative() && state.getDestroySpeed(mc.level, blockPos) < 0) return false;
+        return state.getShape(mc.level, blockPos) != Shapes.empty();
     }
 
     public static boolean canBreak(BlockPos blockPos) {
-        return canBreak(blockPos, mc.world.getBlockState(blockPos));
+        return canBreak(blockPos, mc.level.getBlockState(blockPos));
     }
 
     public static boolean canInstaBreak(BlockPos blockPos, float breakSpeed) {
@@ -272,17 +292,17 @@ public class BlockUtils {
     }
 
     public static boolean canInstaBreak(BlockPos blockPos) {
-        BlockState state = mc.world.getBlockState(blockPos);
-        return canInstaBreak(blockPos, mc.player.getBlockBreakingSpeed(state));
+        BlockState state = mc.level.getBlockState(blockPos);
+        return canInstaBreak(blockPos, mc.player.getDestroySpeed(state));
     }
 
     public static float calcBlockBreakingDelta2(BlockPos blockPos, float breakSpeed) {
-        BlockState state = mc.world.getBlockState(blockPos);
-        float f = state.getHardness(mc.world, blockPos);
+        BlockState state = mc.level.getBlockState(blockPos);
+        float f = state.getDestroySpeed(mc.level, blockPos);
         if (f == -1.0F) {
             return 0.0F;
         } else {
-            int i = mc.player.canHarvest(state) ? 30 : 100;
+            int i = mc.player.hasCorrectToolForDrops(state) ? 30 : 100;
             return breakSpeed / f / (float) i;
         }
     }
@@ -297,51 +317,51 @@ public class BlockUtils {
             || block instanceof GrindstoneBlock
             || block instanceof StonecutterBlock
             || block instanceof ButtonBlock
-            || block instanceof AbstractPressurePlateBlock
-            || block instanceof BlockWithEntity
+            || block instanceof BasePressurePlateBlock
+            || block instanceof BaseEntityBlock
             || block instanceof BedBlock
             || block instanceof FenceGateBlock
             || block instanceof DoorBlock
             || block instanceof NoteBlock
-            || block instanceof TrapdoorBlock;
+            || block instanceof TrapDoorBlock;
     }
 
     public static MobSpawn isValidMobSpawn(BlockPos blockPos, boolean newMobSpawnLightLevel) {
-        return isValidMobSpawn(blockPos, mc.world.getBlockState(blockPos), newMobSpawnLightLevel ? 0 : 7);
+        return isValidMobSpawn(blockPos, mc.level.getBlockState(blockPos), newMobSpawnLightLevel ? 0 : 7);
     }
 
     public static MobSpawn isValidMobSpawn(BlockPos blockPos, BlockState blockState, int spawnLightLimit) {
         if (!(blockState.getBlock() instanceof AirBlock)) return MobSpawn.Never;
 
-        BlockPos down = blockPos.down();
-        BlockState downState = mc.world.getBlockState(down);
+        BlockPos down = blockPos.below();
+        BlockState downState = mc.level.getBlockState(down);
         if (downState.getBlock() == Blocks.BEDROCK) return MobSpawn.Never;
 
         if (!topSurface(downState)) {
-            if (downState.getCollisionShape(mc.world, down) != VoxelShapes.fullCube())
+            if (downState.getCollisionShape(mc.level, down) != Shapes.block())
                 return MobSpawn.Never;
-            if (downState.isTransparent(mc.world, down)) return MobSpawn.Never;
+            if (downState.propagatesSkylightDown(mc.level, down)) return MobSpawn.Never;
         }
 
-        if (mc.world.getLightLevel(LightType.BLOCK, blockPos) > spawnLightLimit) return MobSpawn.Never;
-        else if (mc.world.getLightLevel(LightType.SKY, blockPos) > spawnLightLimit) return  MobSpawn.Potential;
+        if (mc.level.getBrightness(LightLayer.BLOCK, blockPos) > spawnLightLimit) return MobSpawn.Never;
+        else if (mc.level.getBrightness(LightLayer.SKY, blockPos) > spawnLightLimit) return  MobSpawn.Potential;
 
         return MobSpawn.Always;
     }
 
     public static boolean topSurface(BlockState blockState) {
-        if (blockState.getBlock() instanceof SlabBlock && blockState.get(SlabBlock.TYPE) == SlabType.TOP) return true;
-        else return blockState.getBlock() instanceof StairsBlock && blockState.get(StairsBlock.HALF) == BlockHalf.TOP;
+        if (blockState.getBlock() instanceof SlabBlock && blockState.getValue(SlabBlock.TYPE) == SlabType.TOP) return true;
+        else return blockState.getBlock() instanceof StairBlock && blockState.getValue(StairBlock.HALF) == Half.TOP;
     }
 
     // Finds the best block direction to get when interacting with the block.
     public static Direction getDirection(BlockPos pos) {
-        Vec3d eyesPos = new Vec3d(mc.player.getX(), mc.player.getY() + mc.player.getEyeHeight(mc.player.getPose()), mc.player.getZ());
+        Vec3 eyesPos = new Vec3(mc.player.getX(), mc.player.getY() + mc.player.getEyeHeight(mc.player.getPose()), mc.player.getZ());
         if ((double) pos.getY() > eyesPos.y) {
-            if (mc.world.getBlockState(pos.add(0, -1, 0)).isReplaceable()) return Direction.DOWN;
-            else return mc.player.getHorizontalFacing().getOpposite();
+            if (mc.level.getBlockState(pos.offset(0, -1, 0)).canBeReplaced()) return Direction.DOWN;
+            else return mc.player.getDirection().getOpposite();
         }
-        if (!mc.world.getBlockState(pos.add(0, 1, 0)).isReplaceable()) return mc.player.getHorizontalFacing().getOpposite();
+        if (!mc.level.getBlockState(pos.offset(0, 1, 0)).canBeReplaced()) return mc.player.getDirection().getOpposite();
         return Direction.UP;
     }
 
@@ -351,44 +371,44 @@ public class BlockUtils {
         Always
     }
 
-    private static final ThreadLocal<BlockPos.Mutable> EXPOSED_POS = ThreadLocal.withInitial(BlockPos.Mutable::new);
+    private static final ThreadLocal<BlockPos.MutableBlockPos> EXPOSED_POS = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
 
     public static boolean isExposed(BlockPos blockPos) {
         for (Direction direction : Direction.values()) {
-            if (!mc.world.getBlockState(EXPOSED_POS.get().set(blockPos, direction)).isOpaque()) return true;
+            if (!mc.level.getBlockState(EXPOSED_POS.get().setWithOffset(blockPos, direction)).canOcclude()) return true;
         }
 
         return false;
     }
 
     public static double getBreakDelta(int slot, BlockState state) {
-        float hardness = state.getHardness(null, null);
+        float hardness = state.getDestroySpeed(null, null);
         if (hardness == -1) return 0;
         else {
-            return getBlockBreakingSpeed(slot, state) / hardness / (!state.isToolRequired() || mc.player.getInventory().main.get(slot).isSuitableFor(state) ? 30 : 100);
+            return getBlockBreakingSpeed(slot, state) / hardness / (!state.requiresCorrectToolForDrops() || mc.player.getInventory().items.get(slot).isCorrectToolForDrops(state) ? 30 : 100);
         }
     }
 
     /**
-     * @see net.minecraft.entity.player.PlayerEntity#getBlockBreakingSpeed(BlockState)
+     * @see net.minecraft.world.entity.player.Player#getDestroySpeed(BlockState)
      */
     private static double getBlockBreakingSpeed(int slot, BlockState block) {
-        double speed = mc.player.getInventory().main.get(slot).getMiningSpeedMultiplier(block);
+        double speed = mc.player.getInventory().items.get(slot).getDestroySpeed(block);
 
         if (speed > 1) {
-            ItemStack tool = mc.player.getInventory().getStack(slot);
+            ItemStack tool = mc.player.getInventory().getItem(slot);
 
             int efficiency = Utils.getEnchantmentLevel(tool, Enchantments.EFFICIENCY);
 
             if (efficiency > 0 && !tool.isEmpty()) speed += efficiency * efficiency + 1;
         }
 
-        if (StatusEffectUtil.hasHaste(mc.player)) {
-            speed *= 1 + (StatusEffectUtil.getHasteAmplifier(mc.player) + 1) * 0.2F;
+        if (MobEffectUtil.hasDigSpeed(mc.player)) {
+            speed *= 1 + (MobEffectUtil.getDigSpeedAmplification(mc.player) + 1) * 0.2F;
         }
 
-        if (mc.player.hasStatusEffect(StatusEffects.MINING_FATIGUE)) {
-            float k = switch (mc.player.getStatusEffect(StatusEffects.MINING_FATIGUE).getAmplifier()) {
+        if (mc.player.hasEffect(MobEffects.DIG_SLOWDOWN)) {
+            float k = switch (mc.player.getEffect(MobEffects.DIG_SLOWDOWN).getAmplifier()) {
                 case 0 -> 0.3F;
                 case 1 -> 0.09F;
                 case 2 -> 0.0027F;
@@ -398,11 +418,11 @@ public class BlockUtils {
             speed *= k;
         }
 
-        if (mc.player.isSubmergedIn(FluidTags.WATER)) {
-            speed *= mc.player.getAttributeValue(EntityAttributes.PLAYER_SUBMERGED_MINING_SPEED);
+        if (mc.player.isEyeInFluid(FluidTags.WATER)) {
+            speed *= mc.player.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED);
         }
 
-        if (!mc.player.isOnGround()) {
+        if (!mc.player.onGround()) {
             speed /= 5.0F;
         }
 
@@ -410,9 +430,9 @@ public class BlockUtils {
     }
 
     /**
-     * Mutates a {@link BlockPos.Mutable} around an origin
+     * Mutates a {@link BlockPos.MutableBlockPos} around an origin
      */
-    public static BlockPos.Mutable mutateAround(BlockPos.Mutable mutable, BlockPos origin, int xOffset, int yOffset, int zOffset) {
+    public static BlockPos.MutableBlockPos mutateAround(BlockPos.MutableBlockPos mutable, BlockPos origin, int xOffset, int yOffset, int zOffset) {
         return mutable.set(origin.getX() + xOffset, origin.getY() + yOffset, origin.getZ() + zOffset);
     }
 }

@@ -1,0 +1,70 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "GPL-3.0"
+issueTrackerURL = "https://github.com/MeteorDevelopment/meteor-client/issues"
+
+[[mods]]
+modId = "meteor_client"
+version = "${version}"
+displayName = "Meteor Client"
+displayURL = "https://meteorclient.com"
+logoFile = "assets/meteor-client/icon.png"
+authors = "MineGame159, squidoodly, seasnail"
+description = '''
+Based utility mod for Minecraft NeoForge 1.21.1.
+'''
+
+[[mixins]]
+config = "meteor-client.mixins.json"
+
+[[mixins]]
+config = "meteor-client-baritone.mixins.json"
+
+[[mixins]]
+config = "meteor-client-sodium.mixins.json"
+
+[[mixins]]
+config = "meteor-client-lithium.mixins.json"
+
+[[accessTransformers]]
+file = "META-INF/accesstransformer.cfg"
+
+[modproperties.meteor_client]
+devbuild = "${devbuild}"
+color = "145,61,226"
+commit = "${commit}"
+
+[[dependencies.meteor_client]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neoforge_version_range}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.meteor_client]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.meteor_client]]
+modId = "sodium"
+type = "optional"
+versionRange = "[0.6.0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.meteor_client]]
+modId = "lithium"
+type = "optional"
+versionRange = "[0.14.0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.meteor_client]]
+modId = "iris"
+type = "optional"
+versionRange = "[1.8.0,)"
+ordering = "AFTER"
+side = "CLIENT"

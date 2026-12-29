@@ -5,7 +5,6 @@
 
 package meteordevelopment.meteorclient.asm;
 
-import net.fabricmc.loader.api.FabricLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
 
@@ -13,7 +12,7 @@ public abstract class AsmTransformer {
     public final String targetName;
 
     protected AsmTransformer(String targetName) {
-        this.targetName = targetName;
+        this.targetName = targetName.replace('/', '.');
     }
 
     public abstract void transform(ClassNode klass);
@@ -32,6 +31,6 @@ public abstract class AsmTransformer {
     }
 
     protected static String mapClassName(String name) {
-        return FabricLoader.getInstance().getMappingResolver().mapClassName("intermediary", name.replace('/', '.'));
+        return name.replace('/', '.');
     }
 }

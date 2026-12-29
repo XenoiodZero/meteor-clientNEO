@@ -18,14 +18,19 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
 import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.ingame.*;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractCommandBlockEditScreen;
+import net.minecraft.client.gui.screens.inventory.AnvilScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.SignEditScreen;
+import net.minecraft.client.gui.screens.inventory.StructureBlockEditScreen;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.CreativeModeTabs;
 
 import static org.lwjgl.glfw.GLFW.*;
+
+import com.mojang.blaze3d.platform.InputConstants;
 
 public class GUIMove extends Module {
     public enum Screens {
@@ -48,7 +53,7 @@ public class GUIMove extends Module {
         .description("Allows you to jump while in GUIs.")
         .defaultValue(true)
         .onChanged(aBoolean -> {
-            if (isActive() && !aBoolean) set(mc.options.jumpKey, false);
+            if (isActive() && !aBoolean) set(mc.options.keyJump, false);
         })
         .build()
     );
@@ -58,7 +63,7 @@ public class GUIMove extends Module {
         .description("Allows you to sneak while in GUIs.")
         .defaultValue(true)
         .onChanged(aBoolean -> {
-            if (isActive() && !aBoolean) set(mc.options.sneakKey, false);
+            if (isActive() && !aBoolean) set(mc.options.keyShift, false);
         })
         .build()
     );
@@ -68,7 +73,7 @@ public class GUIMove extends Module {
         .description("Allows you to sprint while in GUIs.")
         .defaultValue(true)
         .onChanged(aBoolean -> {
-            if (isActive() && !aBoolean) set(mc.options.sprintKey, false);
+            if (isActive() && !aBoolean) set(mc.options.keySprint, false);
         })
         .build()
     );
@@ -94,18 +99,18 @@ public class GUIMove extends Module {
 
     @Override
     public void onDeactivate() {
-        set(mc.options.forwardKey, false);
-        set(mc.options.backKey, false);
-        set(mc.options.leftKey, false);
-        set(mc.options.rightKey, false);
+        set(mc.options.keyUp, false);
+        set(mc.options.keyDown, false);
+        set(mc.options.keyLeft, false);
+        set(mc.options.keyRight, false);
 
-        if (jump.get()) set(mc.options.jumpKey, false);
-        if (sneak.get()) set(mc.options.sneakKey, false);
-        if (sprint.get()) set(mc.options.sprintKey, false);
+        if (jump.get()) set(mc.options.keyJump, false);
+        if (sneak.get()) set(mc.options.keyShift, false);
+        if (sprint.get()) set(mc.options.keySprint, false);
     }
 
     public boolean disableSpace() {
-        return isActive() && jump.get() && mc.options.jumpKey.isDefault();
+        return isActive() && jump.get() && mc.options.keyJump.isDefault();
     }
     public boolean disableArrows() {
         return isActive() && arrowsRotate.get();
@@ -114,30 +119,30 @@ public class GUIMove extends Module {
     @EventHandler
     private void onPlayerMoveEvent(PlayerTickMovementEvent event) {
         if (skip()) return;
-        if (screens.get() == Screens.GUI && !(mc.currentScreen instanceof WidgetScreen)) return;
-        if (screens.get() == Screens.Inventory && mc.currentScreen instanceof WidgetScreen) return;
+        if (screens.get() == Screens.GUI && !(mc.screen instanceof WidgetScreen)) return;
+        if (screens.get() == Screens.Inventory && mc.screen instanceof WidgetScreen) return;
 
-        set(mc.options.forwardKey, Input.isPressed(mc.options.forwardKey));
-        set(mc.options.backKey, Input.isPressed(mc.options.backKey));
-        set(mc.options.leftKey, Input.isPressed(mc.options.leftKey));
-        set(mc.options.rightKey, Input.isPressed(mc.options.rightKey));
+        set(mc.options.keyUp, Input.isPressed(mc.options.keyUp));
+        set(mc.options.keyDown, Input.isPressed(mc.options.keyDown));
+        set(mc.options.keyLeft, Input.isPressed(mc.options.keyLeft));
+        set(mc.options.keyRight, Input.isPressed(mc.options.keyRight));
 
-        if (jump.get()) set(mc.options.jumpKey, Input.isPressed(mc.options.jumpKey));
-        if (sneak.get()) set(mc.options.sneakKey, Input.isPressed(mc.options.sneakKey));
-        if (sprint.get()) set(mc.options.sprintKey, Input.isPressed(mc.options.sprintKey));
+        if (jump.get()) set(mc.options.keyJump, Input.isPressed(mc.options.keyJump));
+        if (sneak.get()) set(mc.options.keyShift, Input.isPressed(mc.options.keyShift));
+        if (sprint.get()) set(mc.options.keySprint, Input.isPressed(mc.options.keySprint));
     }
 
     @EventHandler
     private void onRender3D(Render3DEvent event) {
         if (skip()) return;
-        if (screens.get() == Screens.GUI && !(mc.currentScreen instanceof WidgetScreen)) return;
-        if (screens.get() == Screens.Inventory && mc.currentScreen instanceof WidgetScreen) return;
+        if (screens.get() == Screens.GUI && !(mc.screen instanceof WidgetScreen)) return;
+        if (screens.get() == Screens.Inventory && mc.screen instanceof WidgetScreen) return;
 
         float rotationDelta = Math.min((float) (rotateSpeed.get() * event.frameTime * 20f), 100);
 
         if (arrowsRotate.get()) {
-            float yaw = mc.player.getYaw();
-            float pitch = mc.player.getPitch();
+            float yaw = mc.player.getYRot();
+            float pitch = mc.player.getXRot();
 
             if (Input.isKeyPressed(GLFW_KEY_LEFT)) yaw -= rotationDelta;
             if (Input.isKeyPressed(GLFW_KEY_RIGHT)) yaw += rotationDelta;
@@ -145,24 +150,24 @@ public class GUIMove extends Module {
             if (Input.isKeyPressed(GLFW_KEY_DOWN)) pitch += rotationDelta;
 
 
-            pitch = MathHelper.clamp(pitch, -90, 90);
+            pitch = Mth.clamp(pitch, -90, 90);
 
-            mc.player.setYaw(yaw);
-            mc.player.setPitch(pitch);
+            mc.player.setYRot(yaw);
+            mc.player.setXRot(pitch);
         }
     }
 
-    private void set(KeyBinding bind, boolean pressed) {
-        boolean wasPressed = bind.isPressed();
-        bind.setPressed(pressed);
+    private void set(KeyMapping bind, boolean pressed) {
+        boolean wasPressed = bind.isDown();
+        bind.setDown(pressed);
 
-        InputUtil.Key key = ((KeyBindingAccessor) bind).getKey();
-        if (wasPressed != pressed && key.getCategory() == InputUtil.Type.KEYSYM) {
-            MeteorClient.EVENT_BUS.post(KeyEvent.get(key.getCode(), 0, pressed ? KeyAction.Press : KeyAction.Release));
+        InputConstants.Key key = ((KeyBindingAccessor) bind).getKey();
+        if (wasPressed != pressed && key.getType() == InputConstants.Type.KEYSYM) {
+            MeteorClient.EVENT_BUS.post(KeyEvent.get(key.getValue(), 0, pressed ? KeyAction.Press : KeyAction.Release));
         }
     }
 
     public boolean skip() {
-        return mc.currentScreen == null || (mc.currentScreen instanceof CreativeInventoryScreen && CreativeInventoryScreenAccessor.getSelectedTab() == ItemGroups.getSearchGroup()) || mc.currentScreen instanceof ChatScreen || mc.currentScreen instanceof SignEditScreen || mc.currentScreen instanceof AnvilScreen || mc.currentScreen instanceof AbstractCommandBlockScreen || mc.currentScreen instanceof StructureBlockScreen;
+        return mc.screen == null || (mc.screen instanceof CreativeModeInventoryScreen && CreativeInventoryScreenAccessor.getSelectedTab() == CreativeModeTabs.searchTab()) || mc.screen instanceof ChatScreen || mc.screen instanceof SignEditScreen || mc.screen instanceof AnvilScreen || mc.screen instanceof AbstractCommandBlockEditScreen || mc.screen instanceof StructureBlockEditScreen;
     }
 }

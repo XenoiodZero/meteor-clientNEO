@@ -15,17 +15,17 @@ import meteordevelopment.meteorclient.systems.modules.movement.*;
 import meteordevelopment.meteorclient.systems.modules.player.Reach;
 import meteordevelopment.meteorclient.systems.modules.player.SpeedMine;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerAbilities;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -35,66 +35,66 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
-@Mixin(PlayerEntity.class)
+@Mixin(Player.class)
 public abstract class PlayerEntityMixin extends LivingEntity {
     @Shadow
-    public abstract PlayerAbilities getAbilities();
+    public abstract Abilities getAbilities();
 
-    protected PlayerEntityMixin(EntityType<? extends LivingEntity> entityType, World world) {
+    protected PlayerEntityMixin(EntityType<? extends LivingEntity> entityType, Level world) {
         super(entityType, world);
     }
 
-    @Inject(method = "clipAtLedge", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isStayingOnGroundSurface", at = @At("HEAD"), cancellable = true)
     protected void clipAtLedge(CallbackInfoReturnable<Boolean> info) {
-        if (!getWorld().isClient) return;
+        if (!level().isClientSide) return;
 
         ClipAtLedgeEvent event = MeteorClient.EVENT_BUS.post(ClipAtLedgeEvent.get());
         if (event.isSet()) info.setReturnValue(event.isClip());
     }
 
-    @Inject(method = "dropItem(Lnet/minecraft/item/ItemStack;ZZ)Lnet/minecraft/entity/ItemEntity;", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("HEAD"), cancellable = true)
     private void onDropItem(ItemStack stack, boolean bl, boolean bl2, CallbackInfoReturnable<ItemEntity> info) {
-        if (getWorld().isClient && !stack.isEmpty()) {
+        if (level().isClientSide && !stack.isEmpty()) {
             if (MeteorClient.EVENT_BUS.post(DropItemsEvent.get(stack)).isCancelled()) info.cancel();
         }
     }
 
-    @ModifyReturnValue(method = "getBlockBreakingSpeed", at = @At(value = "RETURN"))
-    public float onGetBlockBreakingSpeed(float breakSpeed, BlockState block) {
-        if (!getWorld().isClient) return breakSpeed;
+    @ModifyReturnValue(method = "getDigSpeed", at = @At(value = "RETURN"))
+    public float onGetBlockBreakingSpeed(float breakSpeed, BlockState block, BlockPos pos) {
+        if (!level().isClientSide) return breakSpeed;
 
         SpeedMine speedMine = Modules.get().get(SpeedMine.class);
         if (!speedMine.isActive() || speedMine.mode.get() != SpeedMine.Mode.Normal || !speedMine.filter(block.getBlock())) return breakSpeed;
 
         float breakSpeedMod = (float) (breakSpeed * speedMine.modifier.get());
 
-        if (mc.crosshairTarget instanceof BlockHitResult bhr) {
-            BlockPos pos = bhr.getBlockPos();
-            if (speedMine.modifier.get() < 1 || (BlockUtils.canInstaBreak(pos, breakSpeed) == BlockUtils.canInstaBreak(pos, breakSpeedMod))) {
+        BlockPos targetPos = pos != null ? pos : (mc.hitResult instanceof BlockHitResult bhr ? bhr.getBlockPos() : null);
+        if (targetPos != null) {
+            if (speedMine.modifier.get() < 1 || (BlockUtils.canInstaBreak(targetPos, breakSpeed) == BlockUtils.canInstaBreak(targetPos, breakSpeedMod))) {
                 return breakSpeedMod;
             } else {
-                return 0.9f / BlockUtils.calcBlockBreakingDelta2(pos, 1);
+                return 0.9f / BlockUtils.calcBlockBreakingDelta2(targetPos, 1);
             }
         }
 
         return breakSpeed;
     }
 
-    @Inject(method = "jump", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "jumpFromGround", at = @At("HEAD"), cancellable = true)
     public void dontJump(CallbackInfo info) {
-        if (!getWorld().isClient) return;
+        if (!level().isClientSide) return;
 
         Anchor module = Modules.get().get(Anchor.class);
         if (module.isActive() && module.cancelJump) info.cancel();
         else if (Modules.get().get(Scaffold.class).towering()) info.cancel();
     }
 
-    @ModifyReturnValue(method = "getMovementSpeed", at = @At("RETURN"))
+    @ModifyReturnValue(method = "getSpeed", at = @At("RETURN"))
     private float onGetMovementSpeed(float original) {
-        if (!getWorld().isClient) return original;
+        if (!level().isClientSide) return original;
         if (!Modules.get().get(NoSlow.class).slowness()) return original;
 
-        float walkSpeed = getAbilities().getWalkSpeed();
+        float walkSpeed = getAbilities().getWalkingSpeed();
 
         if (original < walkSpeed) {
             if (isSprinting()) return (float) (walkSpeed * 1.30000001192092896);
@@ -104,30 +104,30 @@ public abstract class PlayerEntityMixin extends LivingEntity {
         return original;
     }
 
-    @Inject(method = "getOffGroundSpeed", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getFlyingSpeed", at = @At("HEAD"), cancellable = true)
     private void onGetOffGroundSpeed(CallbackInfoReturnable<Float> info) {
-        if (!getWorld().isClient) return;
+        if (!level().isClientSide) return;
 
         float speed = Modules.get().get(Flight.class).getOffGroundSpeed();
         if (speed != -1) info.setReturnValue(speed);
     }
 
-    @WrapWithCondition(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;setVelocity(Lnet/minecraft/util/math/Vec3d;)V"))
-    private boolean keepSprint$setVelocity(PlayerEntity instance, Vec3d vec3d) {
+    @WrapWithCondition(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
+    private boolean keepSprint$setVelocity(Player instance, Vec3 vec3d) {
         return Modules.get().get(Sprint.class).stopSprinting();
     }
 
-    @WrapWithCondition(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;setSprinting(Z)V"))
-    private boolean keepSprint$setSprinting(PlayerEntity instance, boolean b) {
+    @WrapWithCondition(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setSprinting(Z)V"))
+    private boolean keepSprint$setSprinting(Player instance, boolean b) {
         return Modules.get().get(Sprint.class).stopSprinting();
     }
 
-    @ModifyReturnValue(method = "getBlockInteractionRange", at = @At("RETURN"))
+    @ModifyReturnValue(method = "blockInteractionRange", at = @At("RETURN"))
     private double modifyBlockInteractionRange(double original) {
         return Math.max(0, original + Modules.get().get(Reach.class).blockReach());
     }
 
-    @ModifyReturnValue(method = "getEntityInteractionRange", at = @At("RETURN"))
+    @ModifyReturnValue(method = "entityInteractionRange", at = @At("RETURN"))
     private double modifyEntityInteractionRange(double original) {
         return Math.max(0, original + Modules.get().get(Reach.class).entityReach());
     }

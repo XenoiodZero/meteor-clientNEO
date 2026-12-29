@@ -9,6 +9,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.render.RenderAfterWorldEvent;
@@ -24,17 +25,16 @@ import meteordevelopment.meteorclient.systems.modules.world.HighwayBuilder;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.render.NametagUtils;
 import meteordevelopment.meteorclient.utils.render.RenderUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -44,46 +44,45 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
     @Shadow
     @Final
-    MinecraftClient client;
+    Minecraft minecraft;
 
     @Shadow
-    public abstract void updateCrosshairTarget(float tickDelta);
+    public abstract void pick(float tickDelta);
 
     @Shadow
-    public abstract void reset();
+    public abstract void resetData();
 
     @Shadow
     @Final
-    private Camera camera;
+    private Camera mainCamera;
 
     @Shadow
-    protected abstract void bobView(MatrixStack matrices, float tickDelta);
+    protected abstract void bobView(PoseStack matrices, float tickDelta);
 
     @Shadow
-    protected abstract void tiltViewWhenHurt(MatrixStack matrices, float tickDelta);
+    protected abstract void bobHurt(PoseStack matrices, float tickDelta);
 
     @Unique
     private Renderer3D renderer;
 
     @Unique
-    private final MatrixStack matrices = new MatrixStack();
+    private final PoseStack matrices = new PoseStack();
 
-    @Inject(method = "renderWorld", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V", args = {"ldc=hand"}), locals = LocalCapture.CAPTURE_FAILEXCEPTION)
-    private void onRenderWorld(RenderTickCounter tickCounter, CallbackInfo ci, @Local(ordinal = 1) Matrix4f matrix4f2, @Local(ordinal = 1) float tickDelta, @Local MatrixStack matrixStack) {
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = {"ldc=hand"}))
+    private void onRenderWorld(DeltaTracker tickCounter, CallbackInfo ci, @Local(ordinal = 1) Matrix4f matrix4f2, @Local(ordinal = 1) float tickDelta, @Local PoseStack matrixStack) {
         if (!Utils.canUpdate()) return;
 
-        client.getProfiler().push(MeteorClient.MOD_ID + "_render");
+        this.minecraft.getProfiler().push(MeteorClient.MOD_ID + "_render");
 
         // Create renderer and event
 
         if (renderer == null) renderer = new Renderer3D();
-        Render3DEvent event = Render3DEvent.get(matrixStack, renderer, tickDelta, camera.getPos().x, camera.getPos().y, camera.getPos().z);
+        Render3DEvent event = Render3DEvent.get(matrixStack, renderer, tickDelta, this.mainCamera.getPosition().x, this.mainCamera.getPosition().y, this.mainCamera.getPosition().z);
 
         // Call utility classes
 
@@ -94,13 +93,13 @@ public abstract class GameRendererMixin {
 
         RenderSystem.getModelViewStack().pushMatrix().mul(matrix4f2);
 
-        matrices.push();
+        matrices.pushPose();
 
-        tiltViewWhenHurt(matrices, camera.getLastTickDelta());
-        if (client.options.getBobView().getValue()) bobView(matrices, camera.getLastTickDelta());
+        bobHurt(matrices, this.mainCamera.getPartialTickTime());
+        if (this.minecraft.options.bobView().get()) bobView(matrices, this.mainCamera.getPartialTickTime());
 
-        RenderSystem.getModelViewStack().mul(matrices.peek().getPositionMatrix().invert());
-        matrices.pop();
+        RenderSystem.getModelViewStack().mul(matrices.last().pose().invert());
+        matrices.popPose();
 
         RenderSystem.applyModelViewMatrix();
 
@@ -115,15 +114,15 @@ public abstract class GameRendererMixin {
         RenderSystem.getModelViewStack().popMatrix();
         RenderSystem.applyModelViewMatrix();
 
-        client.getProfiler().pop();
+        this.minecraft.getProfiler().pop();
     }
 
-    @Inject(method = "renderWorld", at = @At("TAIL"))
+    @Inject(method = "renderLevel", at = @At("TAIL"))
     private void onRenderWorldTail(CallbackInfo info) {
         MeteorClient.EVENT_BUS.post(RenderAfterWorldEvent.get());
     }
 
-    @ModifyReturnValue(method = "findCrosshairTarget", at = @At("RETURN"))
+    @ModifyReturnValue(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At("RETURN"))
     private HitResult onUpdateTargetedEntity(HitResult original, @Local HitResult hitResult) {
         if (Modules.get().get(NoMiningTrace.class).canWork(original instanceof EntityHitResult ehr ? ehr.getEntity() : null) && hitResult.getType() == HitResult.Type.BLOCK) {
             return hitResult;
@@ -131,31 +130,31 @@ public abstract class GameRendererMixin {
         return original;
     }
 
-    @Redirect(method = "findCrosshairTarget", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;raycast(DFZ)Lnet/minecraft/util/hit/HitResult;"))
+    @Redirect(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;"))
     private HitResult updateTargetedEntityEntityRayTraceProxy(Entity entity, double maxDistance, float tickDelta, boolean includeFluids) {
         if (Modules.get().isActive(LiquidInteract.class)) {
-            HitResult result = entity.raycast(maxDistance, tickDelta, includeFluids);
+            HitResult result = entity.pick(maxDistance, tickDelta, includeFluids);
             if (result.getType() != HitResult.Type.MISS) return result;
 
-            return entity.raycast(maxDistance, tickDelta, true);
+            return entity.pick(maxDistance, tickDelta, true);
         }
-        return entity.raycast(maxDistance, tickDelta, includeFluids);
+        return entity.pick(maxDistance, tickDelta, includeFluids);
     }
 
-    @Inject(method = "showFloatingItem", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "displayItemActivation", at = @At("HEAD"), cancellable = true)
     private void onShowFloatingItem(ItemStack floatingItem, CallbackInfo info) {
         if (floatingItem.getItem() == Items.TOTEM_OF_UNDYING && Modules.get().get(NoRender.class).noTotemAnimation()) {
             info.cancel();
         }
     }
 
-    @ModifyExpressionValue(method = "renderWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/MathHelper;lerp(FFF)F"))
+    @ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;lerp(FFF)F"))
     private float applyCameraTransformationsMathHelperLerpProxy(float original) {
         return Modules.get().get(NoRender.class).noNausea() ? 0 : original;
     }
 
-    @Inject(method = "renderNausea", at = @At("HEAD"), cancellable = true)
-    private void onRenderNausea(DrawContext context, float distortionStrength, CallbackInfo ci) {
+    @Inject(method = "renderConfusionOverlay", at = @At("HEAD"), cancellable = true)
+    private void onRenderNausea(GuiGraphics context, float distortionStrength, CallbackInfo ci) {
         if (Modules.get().get(NoRender.class).noNausea()) ci.cancel();
     }
 
@@ -164,56 +163,56 @@ public abstract class GameRendererMixin {
     @Unique
     private boolean freecamSet = false;
 
-    @Inject(method = "updateCrosshairTarget", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "pick(F)V", at = @At("HEAD"), cancellable = true)
     private void updateTargetedEntityInvoke(float tickDelta, CallbackInfo info) {
         Freecam freecam = Modules.get().get(Freecam.class);
         boolean highwayBuilder = Modules.get().isActive(HighwayBuilder.class);
 
-        if ((freecam.isActive() || highwayBuilder) && client.getCameraEntity() != null && !freecamSet) {
+        if ((freecam.isActive() || highwayBuilder) && this.minecraft.getCameraEntity() != null && !freecamSet) {
             info.cancel();
-            Entity cameraE = client.getCameraEntity();
+            Entity cameraE = this.minecraft.getCameraEntity();
 
             double x = cameraE.getX();
             double y = cameraE.getY();
             double z = cameraE.getZ();
-            double prevX = cameraE.prevX;
-            double prevY = cameraE.prevY;
-            double prevZ = cameraE.prevZ;
-            float yaw = cameraE.getYaw();
-            float pitch = cameraE.getPitch();
-            float prevYaw = cameraE.prevYaw;
-            float prevPitch = cameraE.prevPitch;
+            double prevX = cameraE.xo;
+            double prevY = cameraE.yo;
+            double prevZ = cameraE.zo;
+            float yaw = cameraE.getYRot();
+            float pitch = cameraE.getXRot();
+            float prevYaw = cameraE.yRotO;
+            float prevPitch = cameraE.xRotO;
 
             if (highwayBuilder) {
-                cameraE.setYaw(camera.getYaw());
-                cameraE.setPitch(camera.getPitch());
+                cameraE.setYRot(this.mainCamera.getYRot());
+                cameraE.setXRot(this.mainCamera.getXRot());
             } else {
-                ((IVec3d) cameraE.getPos()).set(freecam.pos.x, freecam.pos.y - cameraE.getEyeHeight(cameraE.getPose()), freecam.pos.z);
-                cameraE.prevX = freecam.prevPos.x;
-                cameraE.prevY = freecam.prevPos.y - cameraE.getEyeHeight(cameraE.getPose());
-                cameraE.prevZ = freecam.prevPos.z;
-                cameraE.setYaw(freecam.yaw);
-                cameraE.setPitch(freecam.pitch);
-                cameraE.prevYaw = freecam.prevYaw;
-                cameraE.prevPitch = freecam.prevPitch;
+                ((IVec3d) cameraE.position()).set(freecam.pos.x, freecam.pos.y - cameraE.getEyeHeight(cameraE.getPose()), freecam.pos.z);
+                cameraE.xo = freecam.prevPos.x;
+                cameraE.yo = freecam.prevPos.y - cameraE.getEyeHeight(cameraE.getPose());
+                cameraE.zo = freecam.prevPos.z;
+                cameraE.setYRot(freecam.yaw);
+                cameraE.setXRot(freecam.pitch);
+                cameraE.yRotO = freecam.prevYaw;
+                cameraE.xRotO = freecam.prevPitch;
             }
 
             freecamSet = true;
-            updateCrosshairTarget(tickDelta);
+            pick(tickDelta);
             freecamSet = false;
 
-            ((IVec3d) cameraE.getPos()).set(x, y, z);
-            cameraE.prevX = prevX;
-            cameraE.prevY = prevY;
-            cameraE.prevZ = prevZ;
-            cameraE.setYaw(yaw);
-            cameraE.setPitch(pitch);
-            cameraE.prevYaw = prevYaw;
-            cameraE.prevPitch = prevPitch;
+            ((IVec3d) cameraE.position()).set(x, y, z);
+            cameraE.xo = prevX;
+            cameraE.yo = prevY;
+            cameraE.zo = prevZ;
+            cameraE.setYRot(yaw);
+            cameraE.setXRot(pitch);
+            cameraE.yRotO = prevYaw;
+            cameraE.xRotO = prevPitch;
         }
     }
 
-    @Inject(method = "renderHand", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
     private void renderHand(Camera camera, float tickDelta, Matrix4f matrix4f, CallbackInfo ci) {
         if (!Modules.get().get(Freecam.class).renderHands() ||
             !Modules.get().get(Zoom.class).renderHands())

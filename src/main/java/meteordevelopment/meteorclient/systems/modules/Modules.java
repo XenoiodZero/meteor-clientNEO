@@ -32,7 +32,6 @@ import meteordevelopment.meteorclient.systems.modules.player.*;
 import meteordevelopment.meteorclient.systems.modules.render.*;
 import meteordevelopment.meteorclient.systems.modules.render.blockesp.BlockESP;
 import meteordevelopment.meteorclient.systems.modules.render.marker.Marker;
-import meteordevelopment.meteorclient.systems.modules.world.Timer;
 import meteordevelopment.meteorclient.systems.modules.world.*;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
@@ -41,17 +40,17 @@ import meteordevelopment.meteorclient.utils.misc.input.Input;
 import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.SimpleRegistry;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.entry.RegistryEntryList;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.RandomSource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -289,7 +288,7 @@ public class Modules extends System<Modules> {
     }
 
     private void onAction(boolean isKey, int value, int modifiers, boolean isPress) {
-        if (mc.currentScreen != null || Input.isKeyPressed(GLFW.GLFW_KEY_F3)) return;
+        if (mc.screen != null || Input.isKeyPressed(GLFW.GLFW_KEY_F3)) return;
 
         for (Module module : moduleInstances.values()) {
             if (module.keybind.matches(isKey, value, modifiers) && (isPress || (module.toggleOnBindRelease && module.isActive()))) {
@@ -346,12 +345,12 @@ public class Modules extends System<Modules> {
     }
 
     @Override
-    public NbtCompound toTag() {
-        NbtCompound tag = new NbtCompound();
+    public CompoundTag toTag() {
+        CompoundTag tag = new CompoundTag();
 
-        NbtList modulesTag = new NbtList();
+        ListTag modulesTag = new ListTag();
         for (Module module : getAll()) {
-            NbtCompound moduleTag = module.toTag();
+            CompoundTag moduleTag = module.toTag();
             if (moduleTag != null) modulesTag.add(moduleTag);
         }
         tag.put("modules", modulesTag);
@@ -360,12 +359,12 @@ public class Modules extends System<Modules> {
     }
 
     @Override
-    public Modules fromTag(NbtCompound tag) {
+    public Modules fromTag(CompoundTag tag) {
         disableAll();
 
-        NbtList modulesTag = tag.getList("modules", 10);
-        for (NbtElement moduleTagI : modulesTag) {
-            NbtCompound moduleTag = (NbtCompound) moduleTagI;
+        ListTag modulesTag = tag.getList("modules", 10);
+        for (Tag moduleTagI : modulesTag) {
+            CompoundTag moduleTag = (CompoundTag) moduleTagI;
             Module module = get(moduleTag.getString("name"));
             if (module != null) module.fromTag(moduleTag);
         }
@@ -567,7 +566,7 @@ public class Modules extends System<Modules> {
         add(new PacketMine());
         add(new StashFinder());
         add(new SpawnProofer());
-        add(new Timer());
+        add(new meteordevelopment.meteorclient.systems.modules.world.Timer());
         add(new VeinMiner());
 
         if (BaritoneUtils.IS_AVAILABLE) {
@@ -597,9 +596,9 @@ public class Modules extends System<Modules> {
         add(new Spam());
     }
 
-    public static class ModuleRegistry extends SimpleRegistry<Module> {
+    public static class ModuleRegistry extends MappedRegistry<Module> {
         public ModuleRegistry() {
-            super(RegistryKey.ofRegistry(MeteorClient.identifier("modules")), Lifecycle.stable());
+            super(ResourceKey.createRegistryKey(MeteorClient.identifier("modules")), Lifecycle.stable());
         }
 
         @Override
@@ -608,47 +607,47 @@ public class Modules extends System<Modules> {
         }
 
         @Override
-        public Identifier getId(Module entry) {
+        public ResourceLocation getKey(Module entry) {
             return null;
         }
 
         @Override
-        public Optional<RegistryKey<Module>> getKey(Module entry) {
+        public Optional<ResourceKey<Module>> getResourceKey(Module entry) {
             return Optional.empty();
         }
 
         @Override
-        public int getRawId(Module entry) {
+        public int getId(Module entry) {
             return 0;
         }
 
         @Override
-        public Module get(RegistryKey<Module> key) {
+        public Module get(ResourceKey<Module> key) {
             return null;
         }
 
         @Override
-        public Module get(Identifier id) {
+        public Module get(ResourceLocation id) {
             return null;
         }
 
         @Override
-        public Lifecycle getLifecycle() {
+        public Lifecycle registryLifecycle() {
             return null;
         }
 
         @Override
-        public Set<Identifier> getIds() {
+        public Set<ResourceLocation> keySet() {
             return null;
         }
         @Override
-        public boolean containsId(Identifier id) {
+        public boolean containsKey(ResourceLocation id) {
             return false;
         }
 
         @Nullable
         @Override
-        public Module get(int index) {
+        public Module byId(int index) {
             return null;
         }
 
@@ -658,22 +657,22 @@ public class Modules extends System<Modules> {
         }
 
         @Override
-        public boolean contains(RegistryKey<Module> key) {
+        public boolean containsKey(ResourceKey<Module> key) {
             return false;
         }
 
         @Override
-        public Set<Map.Entry<RegistryKey<Module>, Module>> getEntrySet() {
+        public Set<Map.Entry<ResourceKey<Module>, Module>> entrySet() {
             return null;
         }
 
         @Override
-        public Set<RegistryKey<Module>> getKeys() {
+        public Set<ResourceKey<Module>> registryKeySet() {
             return null;
         }
 
         @Override
-        public Optional<RegistryEntry.Reference<Module>> getRandom(Random random) {
+        public Optional<Holder.Reference<Module>> getRandom(RandomSource random) {
             return Optional.empty();
         }
 
@@ -683,50 +682,50 @@ public class Modules extends System<Modules> {
         }
 
         @Override
-        public RegistryEntry.Reference<Module> createEntry(Module value) {
+        public Holder.Reference<Module> createIntrusiveHolder(Module value) {
             return null;
         }
 
         @Override
-        public Optional<RegistryEntry.Reference<Module>> getEntry(int rawId) {
+        public Optional<Holder.Reference<Module>> getHolder(int rawId) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<RegistryEntry.Reference<Module>> getEntry(RegistryKey<Module> key) {
+        public Optional<Holder.Reference<Module>> getHolder(ResourceKey<Module> key) {
             return Optional.empty();
         }
 
         @Override
-        public Stream<RegistryEntry.Reference<Module>> streamEntries() {
+        public Stream<Holder.Reference<Module>> holders() {
             return null;
         }
 
         @Override
-        public Optional<RegistryEntryList.Named<Module>> getEntryList(TagKey<Module> tag) {
+        public Optional<HolderSet.Named<Module>> getTag(TagKey<Module> tag) {
             return Optional.empty();
         }
 
         @Override
-        public RegistryEntryList.Named<Module> getOrCreateEntryList(TagKey<Module> tag) {
+        public HolderSet.Named<Module> getOrCreateTag(TagKey<Module> tag) {
             return null;
         }
 
         @Override
-        public Stream<Pair<TagKey<Module>, RegistryEntryList.Named<Module>>> streamTagsAndEntries() {
+        public Stream<Pair<TagKey<Module>, HolderSet.Named<Module>>> getTags() {
             return null;
         }
 
         @Override
-        public Stream<TagKey<Module>> streamTags() {
+        public Stream<TagKey<Module>> getTagNames() {
             return null;
         }
 
         @Override
-        public void clearTags() {}
+        public void resetTags() {}
 
         @Override
-        public void populateTags(Map<TagKey<Module>, List<RegistryEntry<Module>>> tagEntries) {}
+        public void bindTags(Map<TagKey<Module>, List<Holder<Module>>> tagEntries) {}
 
         private static class ModuleIterator implements Iterator<Module> {
             private final Iterator<Module> iterator = Modules.get().getAll().iterator();

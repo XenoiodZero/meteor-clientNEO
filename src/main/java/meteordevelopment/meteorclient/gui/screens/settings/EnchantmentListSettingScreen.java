@@ -9,24 +9,23 @@ import meteordevelopment.meteorclient.gui.GuiTheme;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.utils.misc.Names;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.enchantment.Enchantment;
 import java.util.Set;
 
 public class EnchantmentListSettingScreen extends DynamicRegistryListSettingScreen<Enchantment> {
-    public EnchantmentListSettingScreen(GuiTheme theme, Setting<Set<RegistryKey<Enchantment>>> setting) {
-        super(theme, "Select Enchantments", setting, setting.get(), RegistryKeys.ENCHANTMENT);
+    public EnchantmentListSettingScreen(GuiTheme theme, Setting<Set<ResourceKey<Enchantment>>> setting) {
+        super(theme, "Select Enchantments", setting, setting.get(), Registries.ENCHANTMENT);
     }
 
     @Override
-    protected WWidget getValueWidget(RegistryKey<Enchantment> value) {
+    protected WWidget getValueWidget(ResourceKey<Enchantment> value) {
         return theme.label(getValueName(value));
     }
 
     @Override
-    protected String getValueName(RegistryKey<Enchantment> value) {
+    protected String getValueName(ResourceKey<Enchantment> value) {
         return Names.get(value);
     }
 }

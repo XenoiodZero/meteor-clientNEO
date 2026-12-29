@@ -7,22 +7,25 @@ package meteordevelopment.meteorclient.utils;
 
 import meteordevelopment.meteorclient.addons.AddonManager;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
-import org.reflections.Reflections;
-import org.reflections.scanners.Scanners;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforgespi.language.ModFileScanData;
+import org.objectweb.asm.Type;
 
 import java.lang.annotation.Annotation;
+import java.lang.annotation.ElementType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.stream.Collectors;
 
 public class ReflectInit {
-    private static final List<Reflections> reflections = new ArrayList<>();
+    private static final List<String> packages = new ArrayList<>();
 
     private ReflectInit() {
     }
 
     public static void registerPackages() {
+        packages.clear();
         for (MeteorAddon addon : AddonManager.ADDONS) {
             try {
                 add(addon);
@@ -35,16 +38,49 @@ public class ReflectInit {
     private static void add(MeteorAddon addon) {
         String pkg = addon.getPackage();
         if (pkg == null || pkg.isBlank()) return;
-        reflections.add(new Reflections(pkg, Scanners.MethodsAnnotated));
+        packages.add(pkg);
     }
 
     public static void init(Class<? extends Annotation> annotation) {
-        for (Reflections reflection : reflections) {
-            Set<Method> initTasks = reflection.getMethodsAnnotatedWith(annotation);
-            if (initTasks == null) return;
+        Type annotationType = Type.getType(annotation);
+        ClassLoader cl = Thread.currentThread().getContextClassLoader();
+
+        for (String pkg : packages) {
+            String pkgPrefix = pkg + ".";
+            Set<Method> initTasks = new LinkedHashSet<>();
+
+            for (var modFileInfo : ModList.get().getModFiles()) {
+                ModFileScanData scanData = modFileInfo.getFile().getScanResult();
+                if (scanData == null) continue;
+
+                for (ModFileScanData.AnnotationData ad : scanData.getAnnotations()) {
+                    if (ad.targetType() != ElementType.METHOD || !annotationType.equals(ad.annotationType())) continue;
+
+                    String className = ad.clazz().getClassName();
+                    if (!className.equals(pkg) && !className.startsWith(pkgPrefix)) continue;
+
+                    String member = ad.memberName();
+                    int parenIdx = member.indexOf('(');
+                    String methodName = parenIdx >= 0 ? member.substring(0, parenIdx) : member;
+
+                    try {
+                        Class<?> owner = Class.forName(className, false, cl);
+                        for (Method m : owner.getDeclaredMethods()) {
+                            if (m.getName().equals(methodName) && m.getParameterCount() == 0 && m.isAnnotationPresent(annotation)) {
+                                m.setAccessible(true);
+                                initTasks.add(m);
+                            }
+                        }
+                    } catch (ClassNotFoundException e) {
+                        throw new IllegalStateException("Could not load @%s class '%s'".formatted(annotation.getSimpleName(), className), e);
+                    }
+                }
+            }
+
+            if (initTasks.isEmpty()) continue;
 
             Map<Class<?>, List<Method>> byClass = initTasks.stream().collect(Collectors.groupingBy(Method::getDeclaringClass));
-            Set<Method> left = new HashSet<>(initTasks);
+            Set<Method> left = new LinkedHashSet<>(initTasks);
 
             for (Method m; (m = left.stream().findAny().orElse(null)) != null; ) {
                 reflectInit(m, annotation, left, byClass);

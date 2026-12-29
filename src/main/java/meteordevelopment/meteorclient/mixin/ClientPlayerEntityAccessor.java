@@ -5,19 +5,19 @@
 
 package meteordevelopment.meteorclient.mixin;
 
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-@Mixin(ClientPlayerEntity.class)
+@Mixin(LocalPlayer.class)
 public interface ClientPlayerEntityAccessor {
-    @Accessor("mountJumpStrength")
+    @Accessor("jumpRidingScale")
     void setMountJumpStrength(float strength);
 
-    @Accessor("ticksSinceLastPositionPacketSent")
+    @Accessor("positionReminder")
     void setTicksSinceLastPositionPacketSent(int ticks);
 
-    @Invoker("canSprint")
+    @Invoker("hasEnoughFoodToStartSprinting")
     boolean invokeCanSprint();
 }

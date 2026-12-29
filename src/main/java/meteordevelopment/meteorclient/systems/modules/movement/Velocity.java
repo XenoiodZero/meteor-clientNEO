@@ -16,7 +16,7 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 
 public class Velocity extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -140,23 +140,23 @@ public class Velocity extends Module {
     @EventHandler
     private void onTick(TickEvent.Post event) {
         if (!sinking.get()) return;
-        if (mc.options.jumpKey.isPressed() || mc.options.sneakKey.isPressed()) return;
+        if (mc.options.keyJump.isDown() || mc.options.keyShift.isDown()) return;
 
-        if ((mc.player.isTouchingWater() || mc.player.isInLava()) && mc.player.getVelocity().y < 0) {
-            ((IVec3d) mc.player.getVelocity()).setY(0);
+        if ((mc.player.isInWater() || mc.player.isInLava()) && mc.player.getDeltaMovement().y < 0) {
+            ((IVec3d) mc.player.getDeltaMovement()).setY(0);
         }
     }
 
     @EventHandler
     private void onPacketReceive(PacketEvent.Receive event) {
-        if (knockback.get() && event.packet instanceof EntityVelocityUpdateS2CPacket packet
-            && packet.getEntityId() == mc.player.getId()) {
-            double velX = (packet.getVelocityX() / 8000d - mc.player.getVelocity().x) * knockbackHorizontal.get();
-            double velY = (packet.getVelocityY() / 8000d - mc.player.getVelocity().y) * knockbackVertical.get();
-            double velZ = (packet.getVelocityZ() / 8000d - mc.player.getVelocity().z) * knockbackHorizontal.get();
-            ((EntityVelocityUpdateS2CPacketAccessor) packet).setX((int) (velX * 8000 + mc.player.getVelocity().x * 8000));
-            ((EntityVelocityUpdateS2CPacketAccessor) packet).setY((int) (velY * 8000 + mc.player.getVelocity().y * 8000));
-            ((EntityVelocityUpdateS2CPacketAccessor) packet).setZ((int) (velZ * 8000 + mc.player.getVelocity().z * 8000));
+        if (knockback.get() && event.packet instanceof ClientboundSetEntityMotionPacket packet
+            && packet.getId() == mc.player.getId()) {
+            double velX = (packet.getXa() / 8000d - mc.player.getDeltaMovement().x) * knockbackHorizontal.get();
+            double velY = (packet.getYa() / 8000d - mc.player.getDeltaMovement().y) * knockbackVertical.get();
+            double velZ = (packet.getZa() / 8000d - mc.player.getDeltaMovement().z) * knockbackHorizontal.get();
+            ((EntityVelocityUpdateS2CPacketAccessor) packet).setX((int) (velX * 8000 + mc.player.getDeltaMovement().x * 8000));
+            ((EntityVelocityUpdateS2CPacketAccessor) packet).setY((int) (velY * 8000 + mc.player.getDeltaMovement().y * 8000));
+            ((EntityVelocityUpdateS2CPacketAccessor) packet).setZ((int) (velZ * 8000 + mc.player.getDeltaMovement().z * 8000));
         }
     }
 

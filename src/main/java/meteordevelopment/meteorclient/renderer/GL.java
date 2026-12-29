@@ -8,8 +8,7 @@ package meteordevelopment.meteorclient.renderer;
 import com.mojang.blaze3d.platform.GlStateManager;
 import meteordevelopment.meteorclient.mixin.BufferRendererAccessor;
 import meteordevelopment.meteorclient.mixininterface.ICapabilityTracker;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import org.lwjgl.BufferUtils;
 
@@ -295,9 +294,9 @@ public class GL {
         glDisable(GL_LINE_SMOOTH);
     }
 
-    public static void bindTexture(Identifier id) {
+    public static void bindTexture(ResourceLocation id) {
         GlStateManager._activeTexture(GL_TEXTURE0);
-        mc.getTextureManager().bindTexture(id);
+        mc.getTextureManager().bindForSetup(id);
     }
 
     public static void bindTexture(int i, int slot) {
@@ -320,7 +319,7 @@ public class GL {
             field.setAccessible(true);
             Object state = field.get(null);
 
-            String trackerName = FabricLoader.getInstance().getMappingResolver().mapClassName("intermediary", "com.mojang.blaze3d.platform.GlStateManager$class_1018");
+            String trackerName = "com.mojang.blaze3d.platform.GlStateManager$BooleanState";
 
             Field capStateField = null;
             for (Field f : state.getClass().getDeclaredFields()) {

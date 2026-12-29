@@ -19,9 +19,9 @@ import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
 import meteordevelopment.meteorclient.utils.render.NametagUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.passive.TameableEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.player.Player;
 import org.joml.Vector3d;
 
 import java.util.HashMap;
@@ -56,10 +56,10 @@ public class EntityOwner extends Module {
 
     @EventHandler
     private void onRender2D(Render2DEvent event) {
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             UUID ownerUuid;
 
-            if (entity instanceof TameableEntity tameable) ownerUuid = tameable.getOwnerUuid();
+            if (entity instanceof TamableAnimal tameable) ownerUuid = tameable.getOwnerUUID();
             else continue;
 
             if (ownerUuid != null) {
@@ -96,7 +96,7 @@ public class EntityOwner extends Module {
 
     private String getOwnerName(UUID uuid) {
         // Check if the player is online
-        PlayerEntity player = mc.world.getPlayerByUuid(uuid);
+        Player player = mc.level.getPlayerByUUID(uuid);
         if (player != null) return player.getName().getString();
 
         // Check cache

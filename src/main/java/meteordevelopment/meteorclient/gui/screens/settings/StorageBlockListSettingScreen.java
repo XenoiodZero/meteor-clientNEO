@@ -10,10 +10,9 @@ import meteordevelopment.meteorclient.gui.GuiTheme;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.StorageBlockListSetting;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import java.util.List;
 import java.util.Map;
 
@@ -48,7 +47,7 @@ public class StorageBlockListSettingScreen extends RegistryListSettingScreen<Blo
     @Override
     protected WWidget getValueWidget(BlockEntityType<?> value) {
         Item item = BLOCK_ENTITY_TYPE_INFO_MAP.getOrDefault(value, UNKNOWN).item();
-        return theme.itemWithLabel(item.getDefaultStack(), getValueName(value));
+        return theme.itemWithLabel(item.getDefaultInstance(), getValueName(value));
     }
 
     @Override

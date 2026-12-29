@@ -18,8 +18,8 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 
 public class Sprint extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -81,32 +81,32 @@ public class Sprint extends Module {
 
     @EventHandler(priority = EventPriority.HIGH)
     private void onPacketSend(PacketEvent.Send event) {
-        if (!unsprintOnHit.get() || !(event.packet instanceof IPlayerInteractEntityC2SPacket packet) || packet.getType() != PlayerInteractEntityC2SPacket.InteractType.ATTACK) return;
+        if (!unsprintOnHit.get() || !(event.packet instanceof IPlayerInteractEntityC2SPacket packet) || packet.getType() != ServerboundInteractPacket.ActionType.ATTACK) return;
 
-        mc.getNetworkHandler().sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+        mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
         mc.player.setSprinting(false);
     }
 
     @EventHandler
     private void onPacketSent(PacketEvent.Sent event) {
         if (!unsprintOnHit.get() || !keepSprint.get()) return;
-        if (!(event.packet instanceof IPlayerInteractEntityC2SPacket packet) || packet.getType() != PlayerInteractEntityC2SPacket.InteractType.ATTACK) return;
+        if (!(event.packet instanceof IPlayerInteractEntityC2SPacket packet) || packet.getType() != ServerboundInteractPacket.ActionType.ATTACK) return;
 
         if (shouldSprint() && !mc.player.isSprinting()) {
-            mc.getNetworkHandler().sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.START_SPRINTING));
+            mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_SPRINTING));
             mc.player.setSprinting(true);
         }
     }
 
     public boolean shouldSprint() {
-        if (unsprintInWater.get() && (mc.player.isTouchingWater() || mc.player.isSubmergedInWater())) return false;
+        if (unsprintInWater.get() && (mc.player.isInWater() || mc.player.isUnderWater())) return false;
 
-        boolean strictSprint = mc.player.forwardSpeed > 1.0E-5F
+        boolean strictSprint = mc.player.zza > 1.0E-5F
             && ((ClientPlayerEntityAccessor) mc.player).invokeCanSprint()
-            && (!mc.player.horizontalCollision || mc.player.collidedSoftly)
-            && !(mc.player.isTouchingWater() && !mc.player.isSubmergedInWater());
+            && (!mc.player.horizontalCollision || mc.player.minorHorizontalCollision)
+            && !(mc.player.isInWater() && !mc.player.isUnderWater());
 
-        return isActive() && (mode.get() == Mode.Rage || strictSprint) && (mc.currentScreen == null || Modules.get().get(GUIMove.class).sprint.get());
+        return isActive() && (mode.get() == Mode.Rage || strictSprint) && (mc.screen == null || Modules.get().get(GUIMove.class).sprint.get());
     }
 
     public boolean rageSprint() {

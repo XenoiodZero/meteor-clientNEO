@@ -1,20 +1,21 @@
 package meteordevelopment.meteorclient.utils.render.postprocess;
 
 import meteordevelopment.meteorclient.mixin.WorldRendererAccessor;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.render.OutlineVertexConsumerProvider;
-import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.OutlineBufferSource;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+
 public abstract class EntityShader extends PostProcessShader {
-    private Framebuffer prevBuffer;
+    private RenderTarget prevBuffer;
 
     @Override
     protected void preDraw() {
-        WorldRenderer worldRenderer = mc.worldRenderer;
+        LevelRenderer worldRenderer = mc.levelRenderer;
         WorldRendererAccessor wra = (WorldRendererAccessor) worldRenderer;
-        prevBuffer = worldRenderer.getEntityOutlinesFramebuffer();
+        prevBuffer = worldRenderer.entityTarget();
         wra.setEntityOutlinesFramebuffer(framebuffer);
     }
 
@@ -22,13 +23,13 @@ public abstract class EntityShader extends PostProcessShader {
     protected void postDraw() {
         if (prevBuffer == null) return;
 
-        WorldRenderer worldRenderer = mc.worldRenderer;
+        LevelRenderer worldRenderer = mc.levelRenderer;
         WorldRendererAccessor wra = (WorldRendererAccessor) worldRenderer;
         wra.setEntityOutlinesFramebuffer(prevBuffer);
         prevBuffer = null;
     }
 
     public void endRender() {
-        endRender(() -> ((OutlineVertexConsumerProvider) vertexConsumerProvider).draw());
+        endRender(() -> ((OutlineBufferSource) vertexConsumerProvider).endOutlineBatch());
     }
 }

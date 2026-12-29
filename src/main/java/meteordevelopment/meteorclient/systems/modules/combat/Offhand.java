@@ -16,9 +16,11 @@ import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SwordItem;
 
 import static meteordevelopment.orbit.EventPriority.HIGHEST;
 import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT;
@@ -152,13 +154,13 @@ public class Offhand extends Module {
         if (totems <= 0) locked = false;
         else if (ticks > delayTicks.get()) {
             boolean low = mc.player.getHealth() + mc.player.getAbsorptionAmount() - PlayerUtils.possibleHealthReductions(explosion.get(), falling.get()) <= minHealth.get();
-            boolean ely = elytra.get() && mc.player.getEquippedStack(EquipmentSlot.CHEST).getItem() == Items.ELYTRA && mc.player.isFallFlying();
+            boolean ely = elytra.get() && mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA && mc.player.isFallFlying();
             FindItemResult item = InvUtils.find(itemStack -> itemStack.getItem() == currentItem.item, 0, 35);
 
             // Calculates Damage from Falling, Explosions + Elyta
             locked = (low || ely);
 
-            if (locked && mc.player.getOffHandStack().getItem() != Items.TOTEM_OF_UNDYING) {
+            if (locked && mc.player.getOffhandItem().getItem() != Items.TOTEM_OF_UNDYING) {
                 InvUtils.move().from(result.slot()).toOffhand();
             }
 
@@ -175,7 +177,7 @@ public class Offhand extends Module {
         // Sword Gap & Right Gap
         if (rightgapple.get()) {
             if (!locked) {
-                if (SwordGap.get() && mc.player.getMainHandStack().getItem() instanceof SwordItem) {
+                if (SwordGap.get() && mc.player.getMainHandItem().getItem() instanceof SwordItem) {
                     if (isClicking) {
                         currentItem = Item.EGap;
                     }
@@ -189,12 +191,12 @@ public class Offhand extends Module {
         }
 
         // Always Gap
-        else if ((mc.player.getMainHandStack().getItem() instanceof SwordItem || mc.player.getMainHandStack().getItem() instanceof AxeItem) && alwaysSwordGap.get()) currentItem = Item.EGap;
+        else if ((mc.player.getMainHandItem().getItem() instanceof SwordItem || mc.player.getMainHandItem().getItem() instanceof AxeItem) && alwaysSwordGap.get()) currentItem = Item.EGap;
 
             // Potion Click
         else if (potionClick.get()) {
             if (!locked) {
-                if (mc.player.getMainHandStack().getItem() instanceof SwordItem) {
+                if (mc.player.getMainHandItem().getItem() instanceof SwordItem) {
                     if (isClicking) {
                         currentItem = Item.Potion;
                     }
@@ -203,13 +205,13 @@ public class Offhand extends Module {
         }
 
         // Always Pot
-        else if ((mc.player.getMainHandStack().getItem() instanceof SwordItem || mc.player.getMainHandStack().getItem() instanceof AxeItem) && alwaysPot.get()) currentItem = Item.Potion;
+        else if ((mc.player.getMainHandItem().getItem() instanceof SwordItem || mc.player.getMainHandItem().getItem() instanceof AxeItem) && alwaysPot.get()) currentItem = Item.Potion;
 
 
         else currentItem = preferreditem.get();
 
         // Checking offhand item
-        if (mc.player.getOffHandStack().getItem() != currentItem.item) {
+        if (mc.player.getOffhandItem().getItem() != currentItem.item) {
             if (ticks >= delayTicks.get()) {
                 if (!locked) {
                     FindItemResult item = InvUtils.find(itemStack -> itemStack.getItem() == currentItem.item, hotbar.get() ? 0 : 9, 35);
@@ -238,15 +240,15 @@ public class Offhand extends Module {
     @EventHandler
     private void onMouseButton(MouseButtonEvent event) {
         // Detects if the User is right-clicking
-        isClicking = mc.currentScreen == null && !Modules.get().get(AutoTotem.class).isLocked() && !usableItem() && !mc.player.isUsingItem() && event.action == KeyAction.Press && event.button == GLFW_MOUSE_BUTTON_RIGHT;
+        isClicking = mc.screen == null && !Modules.get().get(AutoTotem.class).isLocked() && !usableItem() && !mc.player.isUsingItem() && event.action == KeyAction.Press && event.button == GLFW_MOUSE_BUTTON_RIGHT;
     }
 
     private boolean usableItem() {
         // What counts as a Usable Item
-        return mc.player.getMainHandStack().getItem() == Items.BOW
-            || mc.player.getMainHandStack().getItem() == Items.TRIDENT
-            || mc.player.getMainHandStack().getItem() == Items.CROSSBOW
-            || mc.player.getMainHandStack().getItem().getComponents().contains(DataComponentTypes.FOOD);
+        return mc.player.getMainHandItem().getItem() == Items.BOW
+            || mc.player.getMainHandItem().getItem() == Items.TRIDENT
+            || mc.player.getMainHandItem().getItem() == Items.CROSSBOW
+            || mc.player.getMainHandItem().getItem().components().has(DataComponents.FOOD);
     }
 
     @Override
@@ -262,8 +264,8 @@ public class Offhand extends Module {
         Totem(Items.TOTEM_OF_UNDYING),
         Shield(Items.SHIELD),
         Potion(Items.POTION);
-        final net.minecraft.item.Item item;
-        Item(net.minecraft.item.Item item) {
+        final net.minecraft.world.item.Item item;
+        Item(net.minecraft.world.item.Item item) {
             this.item = item;
         }
     }

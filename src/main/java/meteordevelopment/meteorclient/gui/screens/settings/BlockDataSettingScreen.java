@@ -17,8 +17,8 @@ import meteordevelopment.meteorclient.utils.misc.IChangeable;
 import meteordevelopment.meteorclient.utils.misc.ICopyable;
 import meteordevelopment.meteorclient.utils.misc.ISerializable;
 import meteordevelopment.meteorclient.utils.misc.Names;
-import net.minecraft.block.Block;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Block;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
@@ -57,7 +57,7 @@ public class BlockDataSettingScreen extends WindowScreen {
     }
 
     public <T extends ICopyable<T> & ISerializable<T> & IChangeable & IBlockData<T>> void initTable() {
-        for (Block block : Registries.BLOCK) {
+        for (Block block : BuiltInRegistries.BLOCK) {
             T blockData = (T) setting.get().get(block);
 
             if (blockData != null && blockData.isChanged()) BLOCKS.addFirst(block);
@@ -70,7 +70,7 @@ public class BlockDataSettingScreen extends WindowScreen {
 
             T blockData = (T) setting.get().get(block);
 
-            table.add(theme.itemWithLabel(block.asItem().getDefaultStack(), Names.get(block))).expandCellX();
+            table.add(theme.itemWithLabel(block.asItem().getDefaultInstance(), Names.get(block))).expandCellX();
             table.add(theme.label((blockData != null && blockData.isChanged()) ? "*" : " "));
 
             WButton edit = table.add(theme.button(GuiRenderer.EDIT)).widget();

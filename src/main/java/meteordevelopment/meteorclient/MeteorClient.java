@@ -31,60 +31,87 @@ import meteordevelopment.orbit.EventBus;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
 import meteordevelopment.orbit.IEventBus;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.metadata.ModMetadata;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLLoader;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.fml.loading.moddiscovery.ModFileInfo;
+import net.neoforged.neoforgespi.language.IModInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.spongepowered.asm.mixin.MixinEnvironment;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
+import java.util.Map;
 
-public class MeteorClient implements ClientModInitializer {
-    public static final String MOD_ID = "meteor-client";
-    public static final ModMetadata MOD_META;
+@Mod(value = MeteorClient.MOD_ID, dist = Dist.CLIENT)
+public class MeteorClient {
+    public static final String MOD_ID = "meteor_client";
+    public static final String RESOURCE_ID = "meteor-client";
+    public static final IModInfo MOD_META;
     public static final String NAME;
-    public static final  Version VERSION;
-    public static final  String DEV_BUILD;
+    public static final Version VERSION;
+    public static final String DEV_BUILD;
+    public static final String COMMIT;
 
     public static MeteorClient INSTANCE;
     public static MeteorAddon ADDON;
 
-    public static MinecraftClient mc;
+    public static Minecraft mc;
     public static final IEventBus EVENT_BUS = new EventBus();
-    public static final File FOLDER = FabricLoader.getInstance().getGameDir().resolve(MOD_ID).toFile();
+    public static final File FOLDER = FMLPaths.GAMEDIR.get().resolve(RESOURCE_ID).toFile();
     public static final Logger LOG;
 
-    static {
-        MOD_META = FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow().getMetadata();
+    private boolean initialized;
 
-        NAME = MOD_META.getName();
+    static {
+        ModFileInfo modFileInfo = FMLLoader.getLoadingModList().getModFileById(MOD_ID);
+        MOD_META = modFileInfo != null && !modFileInfo.getMods().isEmpty() ? modFileInfo.getMods().getFirst() : null;
+
+        NAME = MOD_META != null ? MOD_META.getDisplayName() : "Meteor Client";
         LOG = LoggerFactory.getLogger(NAME);
 
-        String versionString = MOD_META.getVersion().getFriendlyString();
+        String versionString = MOD_META != null ? MOD_META.getVersion().toString() : "0.0.0";
         if (versionString.contains("-")) versionString = versionString.split("-")[0];
-
-        // When building and running through IntelliJ and not Gradle it doesn't replace the version so just use a dummy
-        if (versionString.equals("${version}")) versionString = "0.0.0";
+        if (versionString.equals("${version}") || !versionString.matches("\\d+\\.\\d+\\.\\d+")) versionString = "0.0.0";
 
         VERSION = new Version(versionString);
-        DEV_BUILD = MOD_META.getCustomValue(MeteorClient.MOD_ID + ":devbuild").getAsString();
+
+        String devBuild = "";
+        String commit = "";
+        if (MOD_META != null) {
+            Map<String, Object> props = MOD_META.getModProperties();
+            if (props.get("devbuild") instanceof String db && !db.equals("${devbuild}")) devBuild = db;
+            if (props.get("commit") instanceof String cm && !cm.equals("${commit}")) commit = cm;
+        }
+        DEV_BUILD = devBuild;
+        COMMIT = commit;
     }
 
-    @Override
+    public MeteorClient(net.neoforged.bus.api.IEventBus modBus, ModContainer container) {
+        INSTANCE = this;
+        modBus.addListener(KeyBinds::onRegisterKeyMappings);
+    }
+
     public void onInitializeClient() {
-        if (INSTANCE == null) {
-            INSTANCE = this;
-            return;
+        if (initialized) return;
+        initialized = true;
+
+        if (!FMLEnvironment.production) {
+            LOG.info("Auditing mixins in development environment");
+            MixinEnvironment.getCurrentEnvironment().audit();
         }
 
         LOG.info("Initializing {}", NAME);
 
         // Global minecraft client accessor
-        mc = MinecraftClient.getInstance();
+        mc = Minecraft.getInstance();
 
         // Pre-load
         if (!FOLDER.exists()) {
@@ -99,7 +126,8 @@ public class MeteorClient implements ClientModInitializer {
         // Register event handlers
         AddonManager.ADDONS.forEach(addon -> {
             try {
-                EVENT_BUS.registerLambdaFactory(addon.getPackage(), (lookupInMethod, klass) -> (MethodHandles.Lookup) lookupInMethod.invoke(null, klass, MethodHandles.lookup()));
+                MethodHandles.Lookup addonLookup = addon.getLookup();
+                EVENT_BUS.registerLambdaFactory(addon.getPackage(), (lookupInMethod, klass) -> (MethodHandles.Lookup) lookupInMethod.invoke(null, klass, addonLookup));
             } catch (AbstractMethodError e) {
                 throw new RuntimeException("Addon \"%s\" is too old and cannot be ran.".formatted(addon.name), e);
             }
@@ -142,14 +170,14 @@ public class MeteorClient implements ClientModInitializer {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.currentScreen == null && mc.getOverlay() == null && KeyBinds.OPEN_COMMANDS.wasPressed()) {
+        if (mc.screen == null && mc.getOverlay() == null && KeyBinds.OPEN_COMMANDS.consumeClick()) {
             mc.setScreen(new ChatScreen(Config.get().prefix.get()));
         }
     }
 
     @EventHandler
     private void onKey(KeyEvent event) {
-        if (event.action == KeyAction.Press && KeyBinds.OPEN_GUI.matchesKey(event.key, 0)) {
+        if (event.action == KeyAction.Press && KeyBinds.OPEN_GUI.matches(event.key, 0)) {
             toggleGui();
         }
     }
@@ -162,7 +190,7 @@ public class MeteorClient implements ClientModInitializer {
     }
 
     private void toggleGui() {
-        if (Utils.canCloseGui()) mc.currentScreen.close();
+        if (Utils.canCloseGui()) mc.screen.onClose();
         else if (Utils.canOpenGui()) Tabs.get().getFirst().openScreen(GuiThemes.get());
     }
 
@@ -175,16 +203,16 @@ public class MeteorClient implements ClientModInitializer {
         boolean hideHud = GuiThemes.get().hideHUD();
 
         if (hideHud) {
-            if (!wasWidgetScreen) wasHudHiddenRoot = mc.options.hudHidden;
+            if (!wasWidgetScreen) wasHudHiddenRoot = mc.options.hideGui;
 
-            if (event.screen instanceof WidgetScreen) mc.options.hudHidden = true;
-            else if (!wasHudHiddenRoot) mc.options.hudHidden = false;
+            if (event.screen instanceof WidgetScreen) mc.options.hideGui = true;
+            else if (!wasHudHiddenRoot) mc.options.hideGui = false;
         }
 
         wasWidgetScreen = event.screen instanceof WidgetScreen;
     }
 
-    public static Identifier identifier(String path) {
-        return Identifier.of(MeteorClient.MOD_ID, path);
+    public static ResourceLocation identifier(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MeteorClient.RESOURCE_ID, path);
     }
 }

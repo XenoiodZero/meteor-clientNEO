@@ -9,7 +9,7 @@ import com.mojang.util.UndashedUuid;
 import meteordevelopment.meteorclient.systems.accounts.Account;
 import meteordevelopment.meteorclient.systems.accounts.AccountType;
 import meteordevelopment.meteorclient.systems.accounts.MicrosoftLogin;
-import net.minecraft.client.session.Session;
+import net.minecraft.client.User;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -33,19 +33,19 @@ public class MicrosoftAccount extends Account<MicrosoftAccount> {
         super.login();
         cache.loadHead();
 
-        setSession(new Session(cache.username, UndashedUuid.fromStringLenient(cache.uuid), token, Optional.empty(), Optional.empty(), Session.AccountType.MSA));
+        setSession(new User(cache.username, UndashedUuid.fromStringLenient(cache.uuid), token, Optional.empty(), Optional.empty(), User.Type.MSA));
         return true;
     }
 
     private @Nullable String auth() {
         MicrosoftLogin.LoginData data = MicrosoftLogin.login(name);
-        if (!data.isGood()) return null;
+        if (data == null || data.newRefreshToken() == null) return null;
 
-        name = data.newRefreshToken;
-        cache.username = data.username;
-        cache.uuid = data.uuid;
+        name = data.newRefreshToken();
+        cache.username = data.username();
+        cache.uuid = data.uuid();
 
-        return data.mcToken;
+        return data.mcToken();
     }
 
     @Override

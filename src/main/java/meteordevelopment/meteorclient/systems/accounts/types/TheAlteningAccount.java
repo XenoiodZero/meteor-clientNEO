@@ -16,8 +16,8 @@ import meteordevelopment.meteorclient.systems.accounts.Account;
 import meteordevelopment.meteorclient.systems.accounts.AccountType;
 import meteordevelopment.meteorclient.systems.accounts.TokenAccount;
 import meteordevelopment.meteorclient.utils.misc.NbtException;
-import net.minecraft.client.session.Session;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.client.User;
+import net.minecraft.nbt.CompoundTag;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -62,7 +62,7 @@ public class TheAlteningAccount extends Account<TheAlteningAccount> implements T
         applyLoginEnvironment(SERVICE, YggdrasilMinecraftSessionServiceAccessor.createYggdrasilMinecraftSessionService(SERVICE.getServicesKeySet(), SERVICE.getProxy(), ENVIRONMENT));
 
         try {
-            setSession(new Session(auth.getCurrentProfile().getName(), auth.getCurrentProfile().getId(), auth.getAccessToken(), Optional.empty(), Optional.empty(), Session.AccountType.MOJANG));
+            setSession(new User(auth.getCurrentProfile().getName(), auth.getCurrentProfile().getId(), auth.getAccessToken(), Optional.empty(), Optional.empty(), User.Type.MOJANG));
             return true;
         } catch (Exception e) {
             MeteorClient.LOG.error("Failed to login with TheAltening.");
@@ -85,8 +85,8 @@ public class TheAlteningAccount extends Account<TheAlteningAccount> implements T
     }
 
     @Override
-    public NbtCompound toTag() {
-        NbtCompound tag = new NbtCompound();
+    public CompoundTag toTag() {
+        CompoundTag tag = new CompoundTag();
 
         tag.putString("type", type.name());
         tag.putString("name", name);
@@ -97,7 +97,7 @@ public class TheAlteningAccount extends Account<TheAlteningAccount> implements T
     }
 
     @Override
-    public TheAlteningAccount fromTag(NbtCompound tag) {
+    public TheAlteningAccount fromTag(CompoundTag tag) {
         if (!tag.contains("name") || !tag.contains("cache") || !tag.contains("token")) throw new NbtException();
 
         name = tag.getString("name");

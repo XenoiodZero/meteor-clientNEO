@@ -5,8 +5,8 @@
 
 package meteordevelopment.meteorclient.events.entity;
 
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
 
 public class DamageEvent {
     private static final DamageEvent INSTANCE = new DamageEvent();

@@ -39,21 +39,35 @@ import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.meteorclient.utils.world.TickRate;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.*;
-import net.minecraft.network.packet.c2s.play.*;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.*;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.HoeItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Tier;
+import net.minecraft.world.item.TieredItem;
+import net.minecraft.world.item.Tiers;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
 import java.util.ArrayList;
@@ -557,20 +571,20 @@ public class CrystalAura extends Module {
     private int breakTimer, placeTimer, switchTimer, ticksPassed;
     private final List<LivingEntity> targets = new ArrayList<>();
 
-    private final Vec3d vec3d = new Vec3d(0, 0, 0);
-    private final Vec3d playerEyePos = new Vec3d(0, 0, 0);
+    private final Vec3 vec3d = new Vec3(0, 0, 0);
+    private final Vec3 playerEyePos = new Vec3(0, 0, 0);
     private final Vector3d vec3 = new Vector3d();
-    private final BlockPos.Mutable blockPos = new BlockPos.Mutable();
-    private final Box box = new Box(0, 0, 0, 0, 0, 0);
+    private final BlockPos.MutableBlockPos blockPos = new BlockPos.MutableBlockPos();
+    private final AABB box = new AABB(0, 0, 0, 0, 0, 0);
 
-    private final Vec3d vec3dRayTraceEnd = new Vec3d(0, 0, 0);
-    private RaycastContext raycastContext;
+    private final Vec3 vec3dRayTraceEnd = new Vec3(0, 0, 0);
+    private ClipContext raycastContext;
 
     private final IntSet placedCrystals = new IntOpenHashSet();
     private boolean placing;
     private int placingTimer;
     public int kaTimer;
-    private final BlockPos.Mutable placingCrystalBlockPos = new BlockPos.Mutable();
+    private final BlockPos.MutableBlockPos placingCrystalBlockPos = new BlockPos.MutableBlockPos();
 
     private final IntSet removed = new IntOpenHashSet();
     private final Int2IntMap attemptedBreaks = new Int2IntOpenHashMap();
@@ -585,14 +599,14 @@ public class CrystalAura extends Module {
 
     private boolean didRotateThisTick;
     private boolean isLastRotationPos;
-    private final Vec3d lastRotationPos = new Vec3d(0, 0 ,0);
+    private final Vec3 lastRotationPos = new Vec3(0, 0 ,0);
     private double lastYaw, lastPitch;
     private int lastRotationTimer;
 
     private int placeRenderTimer, breakRenderTimer;
-    private final BlockPos.Mutable placeRenderPos = new BlockPos.Mutable();
-    private final BlockPos.Mutable breakRenderPos = new BlockPos.Mutable();
-    private Box renderBoxOne, renderBoxTwo;
+    private final BlockPos.MutableBlockPos placeRenderPos = new BlockPos.MutableBlockPos();
+    private final BlockPos.MutableBlockPos breakRenderPos = new BlockPos.MutableBlockPos();
+    private AABB renderBoxOne, renderBoxTwo;
 
     private double renderDamage;
 
@@ -606,7 +620,7 @@ public class CrystalAura extends Module {
         placeTimer = 0;
         ticksPassed = 0;
 
-        raycastContext = new RaycastContext(new Vec3d(0, 0, 0), new Vec3d(0, 0, 0), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player);
+        raycastContext = new ClipContext(new Vec3(0, 0, 0), new Vec3(0, 0, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player);
 
         placing = false;
         placingTimer = 0;
@@ -614,7 +628,7 @@ public class CrystalAura extends Module {
 
         attacks = 0;
 
-        serverYaw = mc.player.getYaw();
+        serverYaw = mc.player.getYRot();
 
         bestTargetDamage = 0;
         bestTargetTimer = 0;
@@ -676,8 +690,8 @@ public class CrystalAura extends Module {
         if (placeRenderTimer > 0) placeRenderTimer--;
         if (breakRenderTimer > 0) breakRenderTimer--;
 
-        mainItem = mc.player.getMainHandStack().getItem();
-        offItem = mc.player.getOffHandStack().getItem();
+        mainItem = mc.player.getMainHandItem().getItem();
+        offItem = mc.player.getOffhandItem().getItem();
 
         // Update waiting to explode crystals and mark them as existing if reached threshold
         for (IntIterator it = waitingToExplode.keySet().iterator(); it.hasNext();) {
@@ -694,7 +708,7 @@ public class CrystalAura extends Module {
         }
 
         // Set player eye pos
-        ((IVec3d) playerEyePos).set(mc.player.getPos().x, mc.player.getPos().y + mc.player.getEyeHeight(mc.player.getPose()), mc.player.getPos().z);
+        ((IVec3d) playerEyePos).set(mc.player.position().x, mc.player.position().y + mc.player.getEyeHeight(mc.player.getPose()), mc.player.position().z);
 
         // Find targets, break and place
         findTargets();
@@ -715,9 +729,9 @@ public class CrystalAura extends Module {
 
     @EventHandler
     private void onEntityAdded(EntityAddedEvent event) {
-        if (!(event.entity instanceof EndCrystalEntity)) return;
+        if (!(event.entity instanceof EndCrystal)) return;
 
-        if (placing && event.entity.getBlockPos().equals(placingCrystalBlockPos)) {
+        if (placing && event.entity.blockPosition().equals(placingCrystalBlockPos)) {
             placing = false;
             placingTimer = 0;
             placedCrystals.add(event.entity.getId());
@@ -731,14 +745,14 @@ public class CrystalAura extends Module {
 
     @EventHandler
     private void onEntityRemoved(EntityRemovedEvent event) {
-        if (event.entity instanceof EndCrystalEntity) {
+        if (event.entity instanceof EndCrystal) {
             placedCrystals.remove(event.entity.getId());
             removed.remove(event.entity.getId());
             waitingToExplode.remove(event.entity.getId());
         }
     }
 
-    private void setRotation(boolean isPos, Vec3d pos, double yaw, double pitch) {
+    private void setRotation(boolean isPos, Vec3 pos, double yaw, double pitch) {
         didRotateThisTick = true;
         isLastRotationPos = isPos;
 
@@ -761,7 +775,7 @@ public class CrystalAura extends Module {
         Entity crystal = null;
 
         // Find best crystal to break
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             float damage = getBreakDamage(entity, true);
 
             if (damage > bestDamage) {
@@ -775,7 +789,7 @@ public class CrystalAura extends Module {
     }
 
     private float getBreakDamage(Entity entity, boolean checkCrystalAge) {
-        if (!(entity instanceof EndCrystalEntity)) return 0;
+        if (!(entity instanceof EndCrystal)) return 0;
 
         // Check only break own
         if (onlyBreakOwn.get() && !placedCrystals.contains(entity.getId())) return 0;
@@ -787,18 +801,18 @@ public class CrystalAura extends Module {
         if (attemptedBreaks.get(entity.getId()) > breakAttempts.get()) return 0;
 
         // Check crystal age
-        if (checkCrystalAge && entity.age < ticksExisted.get()) return 0;
+        if (checkCrystalAge && entity.tickCount < ticksExisted.get()) return 0;
 
         // Check range
-        if (isOutOfRange(entity.getPos(), entity.getBlockPos(), false)) return 0;
+        if (isOutOfRange(entity.position(), entity.blockPosition(), false)) return 0;
 
         // Check damage to self and anti suicide
-        blockPos.set(entity.getBlockPos()).move(0, -1, 0);
-        float selfDamage = DamageUtils.crystalDamage(mc.player, entity.getPos(), predictMovement.get(), blockPos);
+        blockPos.set(entity.blockPosition()).move(0, -1, 0);
+        float selfDamage = DamageUtils.crystalDamage(mc.player, entity.position(), predictMovement.get(), blockPos);
         if (selfDamage > maxDamage.get() || (antiSuicide.get() && selfDamage >= EntityUtils.getTotalHealth(mc.player))) return 0;
 
         // Check damage to targets and face place
-        float damage = getDamageToTargets(entity.getPos(), blockPos, true, false);
+        float damage = getDamageToTargets(entity.position(), blockPos, true, false);
         boolean shouldFacePlace = shouldFacePlace();
         double minimumDamage = shouldFacePlace ? Math.min(minDamage.get(), 1.5d) : minDamage.get();
 
@@ -810,13 +824,13 @@ public class CrystalAura extends Module {
     private void doBreak(Entity crystal) {
         // Anti weakness
         if (antiWeakness.get()) {
-            StatusEffectInstance weakness = mc.player.getStatusEffect(StatusEffects.WEAKNESS);
-            StatusEffectInstance strength = mc.player.getStatusEffect(StatusEffects.STRENGTH);
+            MobEffectInstance weakness = mc.player.getEffect(MobEffects.WEAKNESS);
+            MobEffectInstance strength = mc.player.getEffect(MobEffects.DAMAGE_BOOST);
 
             // Check for strength
             if (weakness != null && (strength == null || strength.getAmplifier() <= weakness.getAmplifier())) {
                 // Check if the item in your hand is already valid
-                if (!isValidWeaknessItem(mc.player.getMainHandStack())) {
+                if (!isValidWeaknessItem(mc.player.getMainHandItem())) {
                     // Find valid item to break with
                     if (!InvUtils.swap(InvUtils.findInHotbar(this::isValidWeaknessItem).slot(), false)) return;
 
@@ -834,7 +848,7 @@ public class CrystalAura extends Module {
             double pitch = Rotations.getPitch(crystal, Target.Feet);
 
             if (doYawSteps(yaw, pitch)) {
-                setRotation(true, crystal.getPos(), 0, 0);
+                setRotation(true, crystal.position(), 0, 0);
                 Rotations.rotate(yaw, pitch, 50, () -> attackCrystal(crystal));
 
                 breakTimer = breakDelay.get();
@@ -855,34 +869,34 @@ public class CrystalAura extends Module {
             waitingToExplode.put(crystal.getId(), 0);
 
             // Break render
-            breakRenderPos.set(crystal.getBlockPos().down());
+            breakRenderPos.set(crystal.blockPosition().below());
             breakRenderTimer = breakRenderTime.get();
         }
     }
 
     private boolean isValidWeaknessItem(ItemStack itemStack) {
-        if (!(itemStack.getItem() instanceof ToolItem) || itemStack.getItem() instanceof HoeItem) return false;
+        if (!(itemStack.getItem() instanceof TieredItem) || itemStack.getItem() instanceof HoeItem) return false;
 
-        ToolMaterial material = ((ToolItem) itemStack.getItem()).getMaterial();
-        return material == ToolMaterials.DIAMOND || material == ToolMaterials.NETHERITE;
+        Tier material = ((TieredItem) itemStack.getItem()).getTier();
+        return material == Tiers.DIAMOND || material == Tiers.NETHERITE;
     }
 
     private void attackCrystal(Entity entity) {
         // Attack
-        mc.player.networkHandler.sendPacket(PlayerInteractEntityC2SPacket.attack(entity, mc.player.isSneaking()));
+        mc.player.connection.send(ServerboundInteractPacket.createAttackPacket(entity, mc.player.isShiftKeyDown()));
 
-        Hand hand = InvUtils.findInHotbar(Items.END_CRYSTAL).getHand();
-        if (hand == null) hand = Hand.MAIN_HAND;
+        InteractionHand hand = InvUtils.findInHotbar(Items.END_CRYSTAL).getHand();
+        if (hand == null) hand = InteractionHand.MAIN_HAND;
 
-        if (swingMode.get().client()) mc.player.swingHand(hand);
-        if (swingMode.get().packet()) mc.getNetworkHandler().sendPacket(new HandSwingC2SPacket(hand));
+        if (swingMode.get().client()) mc.player.swing(hand);
+        if (swingMode.get().packet()) mc.getConnection().send(new ServerboundSwingPacket(hand));
 
         attacks++;
     }
 
     @EventHandler
     private void onPacketSend(PacketEvent.Send event) {
-        if (event.packet instanceof UpdateSelectedSlotC2SPacket) {
+        if (event.packet instanceof ServerboundSetCarriedItemPacket) {
             switchTimer = switchDelay.get();
         }
     }
@@ -908,28 +922,28 @@ public class CrystalAura extends Module {
         } else if (mainItem != Items.END_CRYSTAL && offItem != Items.END_CRYSTAL) return;
 
         // Check for multiplace
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             if (getBreakDamage(entity, false) > 0) return;
         }
 
         // Setup variables
         AtomicDouble bestDamage = new AtomicDouble(0);
-        AtomicReference<BlockPos.Mutable> bestBlockPos = new AtomicReference<>(new BlockPos.Mutable());
+        AtomicReference<BlockPos.MutableBlockPos> bestBlockPos = new AtomicReference<>(new BlockPos.MutableBlockPos());
         AtomicBoolean isSupport = new AtomicBoolean(support.get() != SupportMode.Disabled);
 
         // Find best position to place the crystal on
         BlockIterator.register((int) Math.ceil(placeRange.get()), (int) Math.ceil(placeRange.get()), (bp, blockState) -> {
             // Check if its bedrock or obsidian and return if isSupport is false
-            boolean hasBlock = blockState.isOf(Blocks.BEDROCK) || blockState.isOf(Blocks.OBSIDIAN);
-            if (!hasBlock && (!isSupport.get() || !blockState.isReplaceable())) return;
+            boolean hasBlock = blockState.is(Blocks.BEDROCK) || blockState.is(Blocks.OBSIDIAN);
+            if (!hasBlock && (!isSupport.get() || !blockState.canBeReplaced())) return;
 
             // Check if there is air on top
             blockPos.set(bp.getX(), bp.getY() + 1, bp.getZ());
-            if (!mc.world.getBlockState(blockPos).isAir()) return;
+            if (!mc.level.getBlockState(blockPos).isAir()) return;
 
             if (placement112.get()) {
                 blockPos.move(0, 1, 0);
-                if (!mc.world.getBlockState(blockPos).isAir()) return;
+                if (!mc.level.getBlockState(blockPos).isAir()) return;
             }
 
             // Check range
@@ -973,9 +987,9 @@ public class CrystalAura extends Module {
             BlockHitResult result = getPlaceInfo(bestBlockPos.get());
 
             ((IVec3d) vec3d).set(
-                    result.getBlockPos().getX() + 0.5 + result.getSide().getVector().getX() * 1.0 / 2.0,
-                    result.getBlockPos().getY() + 0.5 + result.getSide().getVector().getY() * 1.0 / 2.0,
-                    result.getBlockPos().getZ() + 0.5 + result.getSide().getVector().getZ() * 1.0 / 2.0
+                    result.getBlockPos().getX() + 0.5 + result.getDirection().getNormal().getX() * 1.0 / 2.0,
+                    result.getBlockPos().getY() + 0.5 + result.getDirection().getNormal().getY() * 1.0 / 2.0,
+                    result.getBlockPos().getZ() + 0.5 + result.getDirection().getNormal().getZ() * 1.0 / 2.0
             );
 
             if (rotate.get()) {
@@ -1001,13 +1015,13 @@ public class CrystalAura extends Module {
 
         for (Direction side : Direction.values()) {
             ((IVec3d) vec3dRayTraceEnd).set(
-                    blockPos.getX() + 0.5 + side.getVector().getX() * 0.5,
-                    blockPos.getY() + 0.5 + side.getVector().getY() * 0.5,
-                    blockPos.getZ() + 0.5 + side.getVector().getZ() * 0.5
+                    blockPos.getX() + 0.5 + side.getNormal().getX() * 0.5,
+                    blockPos.getY() + 0.5 + side.getNormal().getY() * 0.5,
+                    blockPos.getZ() + 0.5 + side.getNormal().getZ() * 0.5
             );
 
-            ((IRaycastContext) raycastContext).set(vec3d, vec3dRayTraceEnd, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player);
-            BlockHitResult result = mc.world.raycast(raycastContext);
+            ((IRaycastContext) raycastContext).set(vec3d, vec3dRayTraceEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player);
+            BlockHitResult result = mc.level.clip(raycastContext);
 
             if (result != null && result.getType() == HitResult.Type.BLOCK && result.getBlockPos().equals(blockPos)) {
                 return result;
@@ -1025,20 +1039,20 @@ public class CrystalAura extends Module {
         FindItemResult item = InvUtils.findInHotbar(targetItem);
         if (!item.found()) return;
 
-        int prevSlot = mc.player.getInventory().selectedSlot;
+        int prevSlot = mc.player.getInventory().selected;
 
         if (autoSwitch.get() != AutoSwitchMode.None && !item.isOffhand()) InvUtils.swap(item.slot(), false);
 
-        Hand hand = item.getHand();
+        InteractionHand hand = item.getHand();
         if (hand == null) return;
 
         // Place
         if (supportBlock == null) {
             // Place crystal
-            mc.player.networkHandler.sendPacket(new PlayerInteractBlockC2SPacket(hand, result, 0));
+            mc.player.connection.send(new ServerboundUseItemOnPacket(hand, result, 0));
 
-            if (swingMode.get().client()) mc.player.swingHand(hand);
-            if (swingMode.get().packet()) mc.getNetworkHandler().sendPacket(new HandSwingC2SPacket(hand));
+            if (swingMode.get().client()) mc.player.swing(hand);
+            if (swingMode.get().packet()) mc.getConnection().send(new ServerboundSwingPacket(hand));
 
             placing = true;
             placingTimer = 4;
@@ -1078,14 +1092,14 @@ public class CrystalAura extends Module {
 
     @EventHandler
     private void onPacketSent(PacketEvent.Sent event) {
-        if (event.packet instanceof PlayerMoveC2SPacket) {
-            serverYaw = ((PlayerMoveC2SPacket) event.packet).getYaw((float) serverYaw);
+        if (event.packet instanceof ServerboundMovePlayerPacket) {
+            serverYaw = ((ServerboundMovePlayerPacket) event.packet).getYRot((float) serverYaw);
         }
     }
 
     public boolean doYawSteps(double targetYaw, double targetPitch) {
-        targetYaw = MathHelper.wrapDegrees(targetYaw) + 180;
-        double serverYaw = MathHelper.wrapDegrees(this.serverYaw) + 180;
+        targetYaw = Mth.wrapDegrees(targetYaw) + 180;
+        double serverYaw = Mth.wrapDegrees(this.serverYaw) + 180;
 
         if (distanceBetweenAngles(serverYaw, targetYaw) <= yawSteps.get()) return true;
 
@@ -1122,12 +1136,12 @@ public class CrystalAura extends Module {
         for (LivingEntity target : targets) {
             if (EntityUtils.getTotalHealth(target) <= facePlaceHealth.get()) return true;
 
-            for (ItemStack itemStack : target.getArmorItems()) {
+            for (ItemStack itemStack : target.getArmorSlots()) {
                 if (itemStack == null || itemStack.isEmpty()) {
                     if (facePlaceArmor.get()) return true;
                 }
                 else {
-                    if ((double) (itemStack.getMaxDamage() - itemStack.getDamage()) / itemStack.getMaxDamage() * 100 <= facePlaceDurability.get()) return true;
+                    if ((double) (itemStack.getMaxDamage() - itemStack.getDamageValue()) / itemStack.getMaxDamage() * 100 <= facePlaceDurability.get()) return true;
                 }
             }
         }
@@ -1138,20 +1152,20 @@ public class CrystalAura extends Module {
     // Others
 
     private boolean shouldPause(PauseMode process) {
-        if (mc.player.isUsingItem() || mc.options.useKey.isPressed()) {
+        if (mc.player.isUsingItem() || mc.options.keyUse.isDown()) {
             if (pauseOnUse.get().equals(process)) return true;
         }
 
         if (pauseOnLag.get() && TickRate.INSTANCE.getTimeSinceLastTick() >= 1.0f) return true;
         for (Module module : pauseModules.get()) if (module.isActive()) return true;
-        if (pauseOnMine.get().equals(process) && mc.interactionManager.isBreakingBlock()) return true;
+        if (pauseOnMine.get().equals(process) && mc.gameMode.isDestroying()) return true;
         return (EntityUtils.getTotalHealth(mc.player) <= pauseHealth.get());
     }
 
-    private boolean isOutOfRange(Vec3d vec3d, BlockPos blockPos, boolean place) {
-        ((IRaycastContext) raycastContext).set(playerEyePos, vec3d, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player);
+    private boolean isOutOfRange(Vec3 vec3d, BlockPos blockPos, boolean place) {
+        ((IRaycastContext) raycastContext).set(playerEyePos, vec3d, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player);
 
-        BlockHitResult result = mc.world.raycast(raycastContext);
+        BlockHitResult result = mc.level.clip(raycastContext);
 
         if (result == null || !result.getBlockPos().equals(blockPos)) // Is behind wall
             return !PlayerUtils.isWithin(vec3d, (place ? placeWallsRange : breakWallsRange).get());
@@ -1174,7 +1188,7 @@ public class CrystalAura extends Module {
         return nearestTarget;
     }
 
-    private float getDamageToTargets(Vec3d vec3d, BlockPos obsidianPos, boolean breaking, boolean fast) {
+    private float getDamageToTargets(Vec3 vec3d, BlockPos obsidianPos, boolean breaking, boolean fast) {
         float damage = 0;
 
         if (fast) {
@@ -1210,18 +1224,18 @@ public class CrystalAura extends Module {
         targets.clear();
 
         // Living Entities
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             // Ignore non-living
             if (!(entity instanceof LivingEntity livingEntity)) continue;
 
             // Player
-            if (livingEntity instanceof PlayerEntity player) {
-                if (player.getAbilities().creativeMode || livingEntity == mc.player) continue;
+            if (livingEntity instanceof Player player) {
+                if (player.getAbilities().instabuild || livingEntity == mc.player) continue;
                 if (!player.isAlive() || !Friends.get().shouldAttack(player)) continue;
 
                 if (ignoreNakeds.get()) {
-                    if (player.getOffHandStack().isEmpty()
-                        && player.getMainHandStack().isEmpty()
+                    if (player.getOffhandItem().isEmpty()
+                        && player.getMainHandItem().isEmpty()
                         && player.getInventory().armor.get(0).isEmpty()
                         && player.getInventory().armor.get(1).isEmpty()
                         && player.getInventory().armor.get(2).isEmpty()
@@ -1234,13 +1248,13 @@ public class CrystalAura extends Module {
             if (!(entities.get().contains(livingEntity.getType()))) continue;
 
             // Close enough to damage
-            if (livingEntity.squaredDistanceTo(mc.player) > targetRange.get() * targetRange.get()) continue;
+            if (livingEntity.distanceToSqr(mc.player) > targetRange.get() * targetRange.get()) continue;
 
             targets.add(livingEntity);
         }
     }
 
-    private boolean intersectsWithEntities(Box box) {
+    private boolean intersectsWithEntities(AABB box) {
         return EntityUtils.intersectsWithEntity(box, entity -> !entity.isSpectator() && !removed.contains(entity.getId()));
     }
 
@@ -1263,8 +1277,8 @@ public class CrystalAura extends Module {
             case Smooth -> {
                 if (placeRenderTimer <= 0) return;
 
-                if (renderBoxOne == null) renderBoxOne = new Box(placeRenderPos);
-                if (renderBoxTwo == null) renderBoxTwo = new Box(placeRenderPos);
+                if (renderBoxOne == null) renderBoxOne = new AABB(placeRenderPos);
+                if (renderBoxTwo == null) renderBoxTwo = new AABB(placeRenderPos);
                 else ((IBox) renderBoxTwo).set(placeRenderPos);
 
                 double offsetX = (renderBoxTwo.minX - renderBoxOne.minX) / smoothness.get();

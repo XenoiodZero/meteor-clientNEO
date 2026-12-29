@@ -12,9 +12,9 @@ import meteordevelopment.meteorclient.utils.misc.ISerializable;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
 import meteordevelopment.meteorclient.utils.render.color.RainbowColors;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -126,8 +126,8 @@ public class Settings implements ISerializable<Settings>, Iterable<SettingGroup>
     }
 
     @Override
-    public NbtCompound toTag() {
-        NbtCompound tag = new NbtCompound();
+    public CompoundTag toTag() {
+        CompoundTag tag = new CompoundTag();
 
         tag.put("groups", NbtUtils.listToTag(groups));
 
@@ -135,11 +135,11 @@ public class Settings implements ISerializable<Settings>, Iterable<SettingGroup>
     }
 
     @Override
-    public Settings fromTag(NbtCompound tag) {
-        NbtList groupsTag = tag.getList("groups", 10);
+    public Settings fromTag(CompoundTag tag) {
+        ListTag groupsTag = tag.getList("groups", 10);
 
-        for (NbtElement t : groupsTag) {
-            NbtCompound groupTag = (NbtCompound) t;
+        for (Tag t : groupsTag) {
+            CompoundTag groupTag = (CompoundTag) t;
 
             SettingGroup sg = getGroup(groupTag.getString("name"));
             if (sg != null) sg.fromTag(groupTag);

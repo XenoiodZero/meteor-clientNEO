@@ -8,9 +8,8 @@ package meteordevelopment.meteorclient.renderer.text;
 import meteordevelopment.meteorclient.renderer.*;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.util.math.MatrixStack;
 import org.lwjgl.BufferUtils;
-
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.nio.ByteBuffer;
 
 public class CustomTextRenderer implements TextRenderer {
@@ -117,13 +116,13 @@ public class CustomTextRenderer implements TextRenderer {
     }
 
     @Override
-    public void end(MatrixStack matrices) {
+    public void end(PoseStack matrices) {
         if (!building) throw new RuntimeException("CustomTextRenderer.end() called without calling begin()");
 
         if (!scaleOnly) {
             mesh.end();
 
-            GL.bindTexture(font.texture.getGlId());
+            GL.bindTexture(font.texture.getId());
             mesh.render(matrices);
         }
 

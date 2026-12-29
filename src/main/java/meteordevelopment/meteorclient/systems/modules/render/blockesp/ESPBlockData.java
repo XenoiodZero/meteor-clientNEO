@@ -15,8 +15,8 @@ import meteordevelopment.meteorclient.utils.misc.IChangeable;
 import meteordevelopment.meteorclient.utils.misc.ICopyable;
 import meteordevelopment.meteorclient.utils.misc.ISerializable;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.block.Block;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.Block;
 
 public class ESPBlockData implements ICopyable<ESPBlockData>, ISerializable<ESPBlockData>, IChangeable, IBlockData<ESPBlockData>, IScreenFactory {
     public ShapeMode shapeMode;
@@ -82,8 +82,8 @@ public class ESPBlockData implements ICopyable<ESPBlockData>, ISerializable<ESPB
     }
 
     @Override
-    public NbtCompound toTag() {
-        NbtCompound tag = new NbtCompound();
+    public CompoundTag toTag() {
+        CompoundTag tag = new CompoundTag();
 
         tag.putString("shapeMode", shapeMode.name());
         tag.put("lineColor", lineColor.toTag());
@@ -98,7 +98,7 @@ public class ESPBlockData implements ICopyable<ESPBlockData>, ISerializable<ESPB
     }
 
     @Override
-    public ESPBlockData fromTag(NbtCompound tag) {
+    public ESPBlockData fromTag(CompoundTag tag) {
         shapeMode = ShapeMode.valueOf(tag.getString("shapeMode"));
         lineColor.fromTag(tag.getCompound("lineColor"));
         sideColor.fromTag(tag.getCompound("sideColor"));

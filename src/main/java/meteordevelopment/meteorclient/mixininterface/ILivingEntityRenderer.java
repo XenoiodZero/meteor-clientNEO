@@ -5,12 +5,12 @@
 
 package meteordevelopment.meteorclient.mixininterface;
 
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.world.entity.LivingEntity;
 
 public interface ILivingEntityRenderer {
-    void setupTransformsInterface(LivingEntity entity, MatrixStack matrices, float animationProgress, float bodyYaw, float tickDelta);
-    void scaleInterface(LivingEntity entity, MatrixStack matrices, float amount);
+    void setupTransformsInterface(LivingEntity entity, PoseStack matrices, float animationProgress, float bodyYaw, float tickDelta);
+    void scaleInterface(LivingEntity entity, PoseStack matrices, float amount);
     boolean isVisibleInterface(LivingEntity entity);
     float getAnimationCounterInterface(LivingEntity entity, float tickDelta);
 }

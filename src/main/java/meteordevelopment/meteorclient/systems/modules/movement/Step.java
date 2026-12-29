@@ -13,10 +13,9 @@ import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.entity.DamageUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import java.util.OptionalDouble;
 
 public class Step extends Module {
@@ -63,7 +62,7 @@ public class Step extends Module {
 
     @Override
     public void onActivate() {
-        prevStepHeight = mc.player.getStepHeight();
+        prevStepHeight = mc.player.maxUpStep();
 
         prevPathManagerStep = PathManagers.get().getSettings().getStep().get();
         PathManagers.get().getSettings().getStep().set(true);
@@ -71,19 +70,19 @@ public class Step extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        boolean work = (activeWhen.get() == ActiveWhen.Always) || (activeWhen.get() == ActiveWhen.Sneaking && mc.player.isSneaking()) || (activeWhen.get() == ActiveWhen.NotSneaking && !mc.player.isSneaking());
-        mc.player.setBoundingBox(mc.player.getBoundingBox().offset(0, 1, 0));
+        boolean work = (activeWhen.get() == ActiveWhen.Always) || (activeWhen.get() == ActiveWhen.Sneaking && mc.player.isShiftKeyDown()) || (activeWhen.get() == ActiveWhen.NotSneaking && !mc.player.isShiftKeyDown());
+        mc.player.setBoundingBox(mc.player.getBoundingBox().move(0, 1, 0));
         if (work && (!safeStep.get() || (getHealth() > stepHealth.get() && getHealth() - getExplosionDamage() > stepHealth.get()))){
-            mc.player.getAttributeInstance(EntityAttributes.GENERIC_STEP_HEIGHT).setBaseValue(height.get());
+            mc.player.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(height.get());
         } else {
-            mc.player.getAttributeInstance(EntityAttributes.GENERIC_STEP_HEIGHT).setBaseValue(prevStepHeight);
+            mc.player.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(prevStepHeight);
         }
-        mc.player.setBoundingBox(mc.player.getBoundingBox().offset(0, -1, 0));
+        mc.player.setBoundingBox(mc.player.getBoundingBox().move(0, -1, 0));
     }
 
     @Override
     public void onDeactivate() {
-        mc.player.getAttributeInstance(EntityAttributes.GENERIC_STEP_HEIGHT).setBaseValue(prevStepHeight);
+        mc.player.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(prevStepHeight);
 
         PathManagers.get().getSettings().getStep().set(prevPathManagerStep);
     }
@@ -93,10 +92,10 @@ public class Step extends Module {
     }
 
     private double getExplosionDamage() {
-        OptionalDouble crystalDamage = Streams.stream(mc.world.getEntities())
-                .filter(entity -> entity instanceof EndCrystalEntity)
+        OptionalDouble crystalDamage = Streams.stream(mc.level.entitiesForRendering())
+                .filter(entity -> entity instanceof EndCrystal)
                 .filter(Entity::isAlive)
-                .mapToDouble(entity -> DamageUtils.crystalDamage(mc.player, entity.getPos()))
+                .mapToDouble(entity -> DamageUtils.crystalDamage(mc.player, entity.position()))
                 .max();
         return crystalDamage.orElse(0.0);
     }

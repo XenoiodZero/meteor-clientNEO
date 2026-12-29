@@ -9,7 +9,7 @@ import meteordevelopment.meteorclient.gui.GuiTheme;
 import meteordevelopment.meteorclient.gui.GuiThemes;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.systems.config.Config;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screens.Screen;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -22,7 +22,7 @@ public class YesNoPrompt extends Prompt<YesNoPrompt> {
     }
 
     public static YesNoPrompt create() {
-        return new YesNoPrompt(GuiThemes.get(), mc.currentScreen);
+        return new YesNoPrompt(GuiThemes.get(), mc.screen);
     }
 
     public static YesNoPrompt create(GuiTheme theme, Screen parent) {
@@ -45,14 +45,14 @@ public class YesNoPrompt extends Prompt<YesNoPrompt> {
         yesButton.action = () -> {
             if (screen.dontShowAgainCheckbox != null && screen.dontShowAgainCheckbox.checked) Config.get().dontShowAgainPrompts.add(id);
             onYes.run();
-            screen.close();
+            screen.onClose();
         };
 
         WButton noButton = screen.list.add(theme.button("No")).expandX().widget();
         noButton.action = () -> {
             if (screen.dontShowAgainCheckbox != null && screen.dontShowAgainCheckbox.checked) Config.get().dontShowAgainPrompts.add(id);
             onNo.run();
-            screen.close();
+            screen.onClose();
         };
     }
 }

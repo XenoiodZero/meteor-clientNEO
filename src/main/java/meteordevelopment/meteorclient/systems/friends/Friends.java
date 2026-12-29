@@ -10,10 +10,10 @@ import meteordevelopment.meteorclient.systems.System;
 import meteordevelopment.meteorclient.systems.Systems;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
 import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -64,23 +64,23 @@ public class Friends extends System<Friends> implements Iterable<Friend> {
         return null;
     }
 
-    public Friend get(PlayerEntity player) {
+    public Friend get(Player player) {
         return get(player.getName().getString());
     }
 
-    public Friend get(PlayerListEntry player) {
+    public Friend get(PlayerInfo player) {
         return get(player.getProfile().getName());
     }
 
-    public boolean isFriend(PlayerEntity player) {
+    public boolean isFriend(Player player) {
         return player != null && get(player) != null;
     }
 
-    public boolean isFriend(PlayerListEntry player) {
+    public boolean isFriend(PlayerInfo player) {
         return get(player) != null;
     }
 
-    public boolean shouldAttack(PlayerEntity player) {
+    public boolean shouldAttack(Player player) {
         return !isFriend(player);
     }
 
@@ -98,8 +98,8 @@ public class Friends extends System<Friends> implements Iterable<Friend> {
     }
 
     @Override
-    public NbtCompound toTag() {
-        NbtCompound tag = new NbtCompound();
+    public CompoundTag toTag() {
+        CompoundTag tag = new CompoundTag();
 
         tag.put("friends", NbtUtils.listToTag(friends));
 
@@ -107,11 +107,11 @@ public class Friends extends System<Friends> implements Iterable<Friend> {
     }
 
     @Override
-    public Friends fromTag(NbtCompound tag) {
+    public Friends fromTag(CompoundTag tag) {
         friends.clear();
 
-        for (NbtElement itemTag : tag.getList("friends", 10)) {
-            NbtCompound friendTag = (NbtCompound) itemTag;
+        for (Tag itemTag : tag.getList("friends", 10)) {
+            CompoundTag friendTag = (CompoundTag) itemTag;
             if (!friendTag.contains("name")) continue;
 
             String name = friendTag.getString("name");

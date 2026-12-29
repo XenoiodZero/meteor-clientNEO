@@ -13,8 +13,8 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.Chams;
 import meteordevelopment.meteorclient.utils.PostInit;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.resource.Resource;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.entity.Entity;
 import org.lwjgl.stb.STBImage;
 import org.lwjgl.system.MemoryStack;
 
@@ -41,11 +41,11 @@ public class ChamsShader extends EntityShader {
             ByteBuffer data = null;
             for (String fileFormat : FILE_FORMATS) {
                 Optional<Resource> optional = mc.getResourceManager().getResource(MeteorClient.identifier("textures/chams." + fileFormat));
-                if (optional.isEmpty() || optional.get().getInputStream() == null) {
+                if (optional.isEmpty() || optional.get().open() == null) {
                     continue;
                 }
 
-                data = TextureUtil.readResource(optional.get().getInputStream());
+                data = TextureUtil.readResource(optional.get().open());
                 break;
             }
             if (data == null) return;

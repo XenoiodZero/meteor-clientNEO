@@ -19,11 +19,10 @@ import meteordevelopment.meteorclient.utils.misc.Pool;
 import meteordevelopment.meteorclient.utils.render.ByteTexture;
 import meteordevelopment.meteorclient.utils.render.RenderUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
-
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Stack;
@@ -60,9 +59,9 @@ public class GuiRenderer {
     public WWidget tooltipWidget;
     private double tooltipAnimProgress;
 
-    private DrawContext drawContext;
+    private GuiGraphics drawContext;
 
-    public static GuiTexture addTexture(Identifier id) {
+    public static GuiTexture addTexture(ResourceLocation id) {
         return TEXTURE_PACKER.add(id);
     }
 
@@ -78,7 +77,7 @@ public class GuiRenderer {
         TEXTURE = TEXTURE_PACKER.pack();
     }
 
-    public void begin(DrawContext drawContext) {
+    public void begin(GuiGraphics drawContext) {
         this.drawContext = drawContext;
 
         GL.enableBlend();
@@ -104,24 +103,24 @@ public class GuiRenderer {
         r.end();
         rTex.end();
 
-        r.render(drawContext.getMatrices());
+        r.render(drawContext.pose());
 
-        GL.bindTexture(TEXTURE.getGlId());
-        rTex.render(drawContext.getMatrices());
+        GL.bindTexture(TEXTURE.getId());
+        rTex.render(drawContext.pose());
 
         // Normal text
         theme.textRenderer().begin(theme.scale(1));
         for (TextOperation text : texts) {
             if (!text.title) text.run(textPool);
         }
-        theme.textRenderer().end(drawContext.getMatrices());
+        theme.textRenderer().end(drawContext.pose());
 
         // Title text
         theme.textRenderer().begin(theme.scale(1.25));
         for (TextOperation text : texts) {
             if (text.title) text.run(textPool);
         }
-        theme.textRenderer().end(drawContext.getMatrices());
+        theme.textRenderer().end(drawContext.pose());
 
         texts.clear();
     }
@@ -155,9 +154,9 @@ public class GuiRenderer {
         scissorPool.free(scissor);
     }
 
-    public boolean renderTooltip(DrawContext drawContext, double mouseX, double mouseY, double delta) {
+    public boolean renderTooltip(GuiGraphics drawContext, double mouseX, double mouseY, double delta) {
         tooltipAnimProgress += (tooltip != null ? 1 : -1) * delta * 14;
-        tooltipAnimProgress = MathHelper.clamp(tooltipAnimProgress, 0, 1);
+        tooltipAnimProgress = Mth.clamp(tooltipAnimProgress, 0, 1);
 
         boolean toReturn = false;
 
@@ -231,7 +230,7 @@ public class GuiRenderer {
             rTex.end();
 
             texture.bind();
-            rTex.render(drawContext.getMatrices());
+            rTex.render(drawContext.pose());
         });
     }
 

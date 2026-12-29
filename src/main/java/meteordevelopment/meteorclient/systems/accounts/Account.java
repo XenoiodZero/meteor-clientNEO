@@ -14,16 +14,15 @@ import meteordevelopment.meteorclient.mixin.MinecraftClientAccessor;
 import meteordevelopment.meteorclient.mixin.PlayerSkinProviderAccessor;
 import meteordevelopment.meteorclient.utils.misc.ISerializable;
 import meteordevelopment.meteorclient.utils.misc.NbtException;
-import net.minecraft.client.network.SocialInteractionsManager;
-import net.minecraft.client.session.ProfileKeys;
-import net.minecraft.client.session.Session;
-import net.minecraft.client.session.report.AbuseReportContext;
-import net.minecraft.client.session.report.ReporterEnvironment;
-import net.minecraft.client.texture.PlayerSkinProvider;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.encryption.SignatureVerifier;
-import net.minecraft.util.Util;
-
+import net.minecraft.Util;
+import net.minecraft.client.User;
+import net.minecraft.client.gui.screens.social.PlayerSocialManager;
+import net.minecraft.client.multiplayer.ProfileKeyPairManager;
+import net.minecraft.client.multiplayer.chat.report.ReportEnvironment;
+import net.minecraft.client.multiplayer.chat.report.ReportingContext;
+import net.minecraft.client.resources.SkinManager;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.SignatureValidator;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 
@@ -63,31 +62,31 @@ public abstract class Account<T extends Account<?>> implements ISerializable<T> 
         return cache;
     }
 
-    public static void setSession(Session session) {
+    public static void setSession(User session) {
         MinecraftClientAccessor mca = (MinecraftClientAccessor) mc;
         mca.setSession(session);
         UserApiService apiService;
         apiService = mca.getAuthenticationService().createUserApiService(session.getAccessToken());
         mca.setUserApiService(apiService);
-        mca.setSocialInteractionsManager(new SocialInteractionsManager(mc, apiService));
-        mca.setProfileKeys(ProfileKeys.create(apiService, session, mc.runDirectory.toPath()));
-        mca.setAbuseReportContext(AbuseReportContext.create(ReporterEnvironment.ofIntegratedServer(), apiService));
-        mca.setGameProfileFuture(CompletableFuture.supplyAsync(() -> mc.getSessionService().fetchProfile(mc.getSession().getUuidOrNull(), true), Util.getIoWorkerExecutor()));
+        mca.setSocialInteractionsManager(new PlayerSocialManager(mc, apiService));
+        mca.setProfileKeys(ProfileKeyPairManager.create(apiService, session, mc.gameDirectory.toPath()));
+        mca.setAbuseReportContext(ReportingContext.create(ReportEnvironment.local(), apiService));
+        mca.setGameProfileFuture(CompletableFuture.supplyAsync(() -> mc.getMinecraftSessionService().fetchProfile(mc.getUser().getProfileId(), true), Util.ioPool()));
     }
 
     public static void applyLoginEnvironment(YggdrasilAuthenticationService authService, MinecraftSessionService sessService) {
         MinecraftClientAccessor mca = (MinecraftClientAccessor) mc;
         mca.setAuthenticationService(authService);
-        SignatureVerifier.create(authService.getServicesKeySet(), ServicesKeyType.PROFILE_KEY);
+        SignatureValidator.from(authService.getServicesKeySet(), ServicesKeyType.PROFILE_KEY);
         mca.setSessionService(sessService);
-        PlayerSkinProvider.FileCache skinCache = ((PlayerSkinProviderAccessor) mc.getSkinProvider()).getSkinCache();
+        SkinManager.TextureCache skinCache = ((PlayerSkinProviderAccessor) mc.getSkinManager()).getSkinCache();
         Path skinCachePath = ((FileCacheAccessor) skinCache).getDirectory();
-        mca.setSkinProvider(new PlayerSkinProvider(mc.getTextureManager(), skinCachePath, sessService, mc));
+        mca.setSkinProvider(new SkinManager(mc.getTextureManager(), skinCachePath, sessService, mc));
     }
 
     @Override
-    public NbtCompound toTag() {
-        NbtCompound tag = new NbtCompound();
+    public CompoundTag toTag() {
+        CompoundTag tag = new CompoundTag();
 
         tag.putString("type", type.name());
         tag.putString("name", name);
@@ -97,7 +96,7 @@ public abstract class Account<T extends Account<?>> implements ISerializable<T> 
     }
 
     @Override
-    public T fromTag(NbtCompound tag) {
+    public T fromTag(CompoundTag tag) {
         if (!tag.contains("name") || !tag.contains("cache")) throw new NbtException();
 
         name = tag.getString("name");

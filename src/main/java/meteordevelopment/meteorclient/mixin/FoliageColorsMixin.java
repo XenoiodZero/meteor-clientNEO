@@ -8,12 +8,12 @@ package meteordevelopment.meteorclient.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.world.Ambience;
-import net.minecraft.world.biome.FoliageColors;
+import net.minecraft.world.level.FoliageColor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(FoliageColors.class)
+@Mixin(FoliageColor.class)
 public abstract class FoliageColorsMixin {
 
     @ModifyReturnValue(method = "getBirchColor", at = @At("RETURN"))
@@ -21,7 +21,7 @@ public abstract class FoliageColorsMixin {
         return getModifiedColor(original);
     }
 
-    @ModifyReturnValue(method = "getSpruceColor", at = @At("RETURN"))
+    @ModifyReturnValue(method = "getEvergreenColor", at = @At("RETURN"))
     private static int onGetSpruceColor(int original) {
         return getModifiedColor(original);
     }

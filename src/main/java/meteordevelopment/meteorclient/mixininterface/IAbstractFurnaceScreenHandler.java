@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.mixininterface;
 
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 // Using accessor causes a stackoverflow for some fucking reason
 public interface IAbstractFurnaceScreenHandler {

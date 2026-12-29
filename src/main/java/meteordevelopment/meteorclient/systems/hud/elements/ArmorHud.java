@@ -11,8 +11,8 @@ import meteordevelopment.meteorclient.systems.hud.HudElement;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -139,12 +139,12 @@ public class ArmorHud extends HudElement {
                 armorY = y;
             }
 
-            renderer.item(itemStack, (int) armorX, (int) armorY, scale.get().floatValue(), (itemStack.isDamageable() && durability.get() == Durability.Bar));
+            renderer.item(itemStack, (int) armorX, (int) armorY, scale.get().floatValue(), (itemStack.isDamageableItem() && durability.get() == Durability.Bar));
 
-            if (itemStack.isDamageable() && !isInEditor() && durability.get() != Durability.Bar && durability.get() != Durability.None) {
+            if (itemStack.isDamageableItem() && !isInEditor() && durability.get() != Durability.Bar && durability.get() != Durability.None) {
                 String message = switch (durability.get()) {
-                    case Total -> Integer.toString(itemStack.getMaxDamage() - itemStack.getDamage());
-                    case Percentage -> Integer.toString(Math.round(((itemStack.getMaxDamage() - itemStack.getDamage()) * 100f) / (float) itemStack.getMaxDamage()));
+                    case Total -> Integer.toString(itemStack.getMaxDamage() - itemStack.getDamageValue());
+                    case Percentage -> Integer.toString(Math.round(((itemStack.getMaxDamage() - itemStack.getDamageValue()) * 100f) / (float) itemStack.getMaxDamage()));
                     default -> "err";
                 };
 
@@ -173,14 +173,14 @@ public class ArmorHud extends HudElement {
     private ItemStack getItem(int i) {
         if (isInEditor()) {
             return switch (i) {
-                default -> Items.NETHERITE_BOOTS.getDefaultStack();
-                case 1 -> Items.NETHERITE_LEGGINGS.getDefaultStack();
-                case 2 -> Items.NETHERITE_CHESTPLATE.getDefaultStack();
-                case 3 -> Items.NETHERITE_HELMET.getDefaultStack();
+                default -> Items.NETHERITE_BOOTS.getDefaultInstance();
+                case 1 -> Items.NETHERITE_LEGGINGS.getDefaultInstance();
+                case 2 -> Items.NETHERITE_CHESTPLATE.getDefaultInstance();
+                case 3 -> Items.NETHERITE_HELMET.getDefaultInstance();
             };
         }
 
-        return mc.player.getInventory().getArmorStack(i);
+        return mc.player.getInventory().getArmor(i);
     }
 
     public enum Durability {

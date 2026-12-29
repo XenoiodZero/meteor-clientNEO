@@ -6,12 +6,11 @@
 package meteordevelopment.meteorclient.utils.player;
 
 import meteordevelopment.meteorclient.mixininterface.IClientPlayerInteractionManager;
-import net.minecraft.block.BlockState;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import java.util.function.Predicate;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
@@ -26,23 +25,23 @@ public class InvUtils {
     // Predicates
 
     public static boolean testInMainHand(Predicate<ItemStack> predicate) {
-        return predicate.test(mc.player.getMainHandStack());
+        return predicate.test(mc.player.getMainHandItem());
     }
 
     public static boolean testInMainHand(Item... items) {
         return testInMainHand(itemStack -> {
-            for (var item : items) if (itemStack.isOf(item)) return true;
+            for (var item : items) if (itemStack.is(item)) return true;
             return false;
         });
     }
 
     public static boolean testInOffHand(Predicate<ItemStack> predicate) {
-        return predicate.test(mc.player.getOffHandStack());
+        return predicate.test(mc.player.getOffhandItem());
     }
 
     public static boolean testInOffHand(Item... items) {
         return testInOffHand(itemStack -> {
-            for (var item : items) if (itemStack.isOf(item)) return true;
+            for (var item : items) if (itemStack.is(item)) return true;
             return false;
         });
     }
@@ -59,7 +58,7 @@ public class InvUtils {
         if (testInHands(predicate)) return true;
 
         for (int i = SlotUtils.HOTBAR_START; i < SlotUtils.HOTBAR_END; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (predicate.test(stack)) return true;
         }
 
@@ -68,7 +67,7 @@ public class InvUtils {
 
     public static boolean testInHotbar(Item... items) {
         return testInHotbar(itemStack -> {
-            for (var item : items) if (itemStack.isOf(item)) return true;
+            for (var item : items) if (itemStack.is(item)) return true;
             return false;
         });
     }
@@ -90,11 +89,11 @@ public class InvUtils {
 
     public static FindItemResult findInHotbar(Predicate<ItemStack> isGood) {
         if (testInOffHand(isGood)) {
-            return new FindItemResult(SlotUtils.OFFHAND, mc.player.getOffHandStack().getCount());
+            return new FindItemResult(SlotUtils.OFFHAND, mc.player.getOffhandItem().getCount());
         }
 
         if (testInMainHand(isGood)) {
-            return new FindItemResult(mc.player.getInventory().selectedSlot, mc.player.getMainHandStack().getCount());
+            return new FindItemResult(mc.player.getInventory().selected, mc.player.getMainHandItem().getCount());
         }
 
         return find(isGood, 0, 8);
@@ -111,7 +110,7 @@ public class InvUtils {
 
     public static FindItemResult find(Predicate<ItemStack> isGood) {
         if (mc.player == null) return new FindItemResult(0, 0);
-        return find(isGood, 0, mc.player.getInventory().size());
+        return find(isGood, 0, mc.player.getInventory().getContainerSize());
     }
 
     public static FindItemResult find(Predicate<ItemStack> isGood, int start, int end) {
@@ -120,7 +119,7 @@ public class InvUtils {
         int slot = -1, count = 0;
 
         for (int i = start; i <= end; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
 
             if (isGood.test(stack)) {
                 if (slot == -1) slot = i;
@@ -136,10 +135,10 @@ public class InvUtils {
         int slot = -1;
 
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
-            if (!stack.isSuitableFor(state)) continue;
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (!stack.isCorrectToolForDrops(state)) continue;
 
-            float score = stack.getMiningSpeedMultiplier(state);
+            float score = stack.getDestroySpeed(state);
             if (score > bestScore) {
                 bestScore = score;
                 slot = i;
@@ -154,11 +153,11 @@ public class InvUtils {
     public static boolean swap(int slot, boolean swapBack) {
         if (slot == SlotUtils.OFFHAND) return true;
         if (slot < 0 || slot > 8) return false;
-        if (swapBack && previousSlot == -1) previousSlot = mc.player.getInventory().selectedSlot;
+        if (swapBack && previousSlot == -1) previousSlot = mc.player.getInventory().selected;
         else if (!swapBack) previousSlot = -1;
 
-        mc.player.getInventory().selectedSlot = slot;
-        ((IClientPlayerInteractionManager) mc.interactionManager).meteor$syncSelected();
+        mc.player.getInventory().selected = slot;
+        ((IClientPlayerInteractionManager) mc.gameMode).meteor$syncSelected();
         return true;
     }
 
@@ -171,13 +170,13 @@ public class InvUtils {
     }
 
     public static Action move() {
-        ACTION.type = SlotActionType.PICKUP;
+        ACTION.type = ClickType.PICKUP;
         ACTION.two = true;
         return ACTION;
     }
 
     public static Action click() {
-        ACTION.type = SlotActionType.PICKUP;
+        ACTION.type = ClickType.PICKUP;
         return ACTION;
     }
 
@@ -187,27 +186,27 @@ public class InvUtils {
      */
 
     public static Action quickSwap() {
-        ACTION.type = SlotActionType.SWAP;
+        ACTION.type = ClickType.SWAP;
         return ACTION;
     }
 
     public static Action shiftClick() {
-        ACTION.type = SlotActionType.QUICK_MOVE;
+        ACTION.type = ClickType.QUICK_MOVE;
         return ACTION;
     }
 
     public static Action drop() {
-        ACTION.type = SlotActionType.THROW;
+        ACTION.type = ClickType.THROW;
         ACTION.data = 1;
         return ACTION;
     }
 
     public static void dropHand() {
-        if (!mc.player.currentScreenHandler.getCursorStack().isEmpty()) mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, ScreenHandler.EMPTY_SPACE_SLOT_INDEX, 0, SlotActionType.PICKUP, mc.player);
+        if (!mc.player.containerMenu.getCarried().isEmpty()) mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, 0, ClickType.PICKUP, mc.player);
     }
 
     public static class Action {
-        private SlotActionType type = null;
+        private ClickType type = null;
         private boolean two = false;
         private int from = -1;
         private int to = -1;
@@ -302,9 +301,9 @@ public class InvUtils {
         // Other
 
         private void run() {
-            boolean hadEmptyCursor = mc.player.currentScreenHandler.getCursorStack().isEmpty();
+            boolean hadEmptyCursor = mc.player.containerMenu.getCarried().isEmpty();
 
-            if (type == SlotActionType.SWAP) {
+            if (type == ClickType.SWAP) {
                 data = from;
                 from = to;
             }
@@ -314,7 +313,7 @@ public class InvUtils {
                 if (two) click(to);
             }
 
-            SlotActionType preType = type;
+            ClickType preType = type;
             boolean preTwo = two;
             int preFrom = from;
             int preTo = to;
@@ -325,7 +324,7 @@ public class InvUtils {
             to = -1;
             data = 0;
 
-            if (!isRecursive && hadEmptyCursor && preType == SlotActionType.PICKUP && preTwo && (preFrom != -1 && preTo != -1) && !mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+            if (!isRecursive && hadEmptyCursor && preType == ClickType.PICKUP && preTwo && (preFrom != -1 && preTo != -1) && !mc.player.containerMenu.getCarried().isEmpty()) {
                 isRecursive = true;
                 InvUtils.click().slotId(preFrom);
                 isRecursive = false;
@@ -333,7 +332,7 @@ public class InvUtils {
         }
 
         private void click(int id) {
-            mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, id, data, type, mc.player);
+            mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, id, data, type, mc.player);
         }
     }
 }

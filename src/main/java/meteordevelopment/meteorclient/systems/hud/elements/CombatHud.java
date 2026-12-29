@@ -25,19 +25,19 @@ import meteordevelopment.meteorclient.utils.entity.TargetUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BedItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.SwordItem;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.EnchantmentTags;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BedItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.joml.Matrix4fStack;
 
 import java.util.*;
@@ -87,7 +87,7 @@ public class CombatHud extends HudElement {
         .build()
     );
 
-    private final Setting<Set<RegistryKey<Enchantment>>> displayedEnchantments = sgGeneral.add(new EnchantmentListSetting.Builder()
+    private final Setting<Set<ResourceKey<Enchantment>>> displayedEnchantments = sgGeneral.add(new EnchantmentListSetting.Builder()
         .name("displayed-enchantments")
         .description("The enchantments that are shown on nametags.")
         .vanillaDefaults()
@@ -177,7 +177,7 @@ public class CombatHud extends HudElement {
         .build()
     );
 
-    private PlayerEntity playerEntity;
+    private Player playerEntity;
 
     public CombatHud() {
         super(INFO);
@@ -219,7 +219,7 @@ public class CombatHud extends HudElement {
             Renderer2D.COLOR.render(null);
 
             // Player Model
-            InventoryScreen.drawEntity(
+            InventoryScreen.renderEntityInInventoryFollowsMouse(
                 renderer.drawContext,
                 (int) x,
                 (int) y,
@@ -227,8 +227,8 @@ public class CombatHud extends HudElement {
                 (int) (y + (66 * scale.get())),
                 (int) (30 * scale.get()),
                 0,
-                -MathHelper.wrapDegrees(playerEntity.prevYaw + (playerEntity.getYaw() - playerEntity.prevYaw) * mc.getRenderTickCounter().getTickDelta(true)),
-                -playerEntity.getPitch(),
+                -Mth.wrapDegrees(playerEntity.yRotO + (playerEntity.getYRot() - playerEntity.yRotO) * mc.getTimer().getGameTimeDeltaPartialTick(true)),
+                -playerEntity.getXRot(),
                 playerEntity
             );
 
@@ -356,20 +356,20 @@ public class CombatHud extends HudElement {
 
                 armorY += 18;
 
-                ItemEnchantmentsComponent enchantments = EnchantmentHelper.getEnchantments(itemStack);
-                List<ObjectIntPair<RegistryEntry<Enchantment>>> enchantmentsToShow = new ArrayList<>();
+                ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(itemStack);
+                List<ObjectIntPair<Holder<Enchantment>>> enchantmentsToShow = new ArrayList<>();
 
-                for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : enchantments.getEnchantmentEntries()) {
-                    if (entry.getKey().matches(displayedEnchantments.get()::contains)) {
+                for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
+                    if (entry.getKey().is(displayedEnchantments.get()::contains)) {
                         enchantmentsToShow.add(new ObjectIntImmutablePair<>(entry.getKey(), entry.getIntValue()));
                     }
                 }
 
-                for (ObjectIntPair<RegistryEntry<Enchantment>> entry : enchantmentsToShow) {
+                for (ObjectIntPair<Holder<Enchantment>> entry : enchantmentsToShow) {
                     String enchantName = Utils.getEnchantSimpleName(entry.left(), 3) + " " + entry.rightInt();
 
                     double enchX = (armorX + 8) - (TextRenderer.get().getWidth(enchantName) / 2);
-                    TextRenderer.get().render(enchantName, enchX, armorY, entry.left().isIn(EnchantmentTags.CURSE) ? RED : enchantmentTextColor.get());
+                    TextRenderer.get().render(enchantName, enchX, armorY, entry.left().is(EnchantmentTags.CURSE) ? RED : enchantmentTextColor.get());
                     armorY += TextRenderer.get().getHeight();
                 }
                 slot--;
@@ -423,12 +423,12 @@ public class CombatHud extends HudElement {
     private ItemStack getItem(int i) {
         if (isInEditor()) {
             return switch (i) {
-                case 0 -> Items.END_CRYSTAL.getDefaultStack();
-                case 1 -> Items.NETHERITE_BOOTS.getDefaultStack();
-                case 2 -> Items.NETHERITE_LEGGINGS.getDefaultStack();
-                case 3 -> Items.NETHERITE_CHESTPLATE.getDefaultStack();
-                case 4 -> Items.NETHERITE_HELMET.getDefaultStack();
-                case 5 -> Items.TOTEM_OF_UNDYING.getDefaultStack();
+                case 0 -> Items.END_CRYSTAL.getDefaultInstance();
+                case 1 -> Items.NETHERITE_BOOTS.getDefaultInstance();
+                case 2 -> Items.NETHERITE_LEGGINGS.getDefaultInstance();
+                case 3 -> Items.NETHERITE_CHESTPLATE.getDefaultInstance();
+                case 4 -> Items.NETHERITE_HELMET.getDefaultInstance();
+                case 5 -> Items.TOTEM_OF_UNDYING.getDefaultInstance();
                 default -> ItemStack.EMPTY;
             };
         }
@@ -436,9 +436,9 @@ public class CombatHud extends HudElement {
         if (playerEntity == null) return ItemStack.EMPTY;
 
         return switch (i) {
-            case 4 -> playerEntity.getOffHandStack();
-            case 5 -> playerEntity.getMainHandStack();
-            default -> playerEntity.getInventory().getArmorStack(i);
+            case 4 -> playerEntity.getOffhandItem();
+            case 5 -> playerEntity.getMainHandItem();
+            default -> playerEntity.getInventory().getArmor(i);
         };
     }
 }

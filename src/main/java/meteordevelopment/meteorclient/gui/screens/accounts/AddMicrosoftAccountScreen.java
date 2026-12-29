@@ -24,15 +24,15 @@ public class AddMicrosoftAccountScreen extends AddAccountScreen {
                 AccountsScreen.addAccount(null, parent, account);
             }
 
-            close();
+            onClose();
         });
 
         add(theme.label("Please select the account to log into in your browser."));
 
         WButton cancel = add(theme.button("Cancel")).expandX().widget();
         cancel.action = () -> {
-            MicrosoftLogin.stopServer();
-            close();
+            MicrosoftLogin.cancelLogin();
+            onClose();
         };
     }
 

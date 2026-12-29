@@ -14,8 +14,8 @@ import meteordevelopment.meteorclient.utils.entity.TargetUtils;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Items;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
 
 public class AutoWeb extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -50,7 +50,7 @@ public class AutoWeb extends Module {
         .build()
     );
 
-    private PlayerEntity target = null;
+    private Player target = null;
 
     public AutoWeb() {
         super(Categories.Combat, "auto-web", "Automatically places webs on other players.");
@@ -63,10 +63,10 @@ public class AutoWeb extends Module {
             if (TargetUtils.isBadTarget(target, range.get())) return;
         }
 
-        BlockUtils.place(target.getBlockPos(), InvUtils.findInHotbar(Items.COBWEB), rotate.get(), 0, false);
+        BlockUtils.place(target.blockPosition(), InvUtils.findInHotbar(Items.COBWEB), rotate.get(), 0, false);
 
         if (doubles.get()) {
-            BlockUtils.place(target.getBlockPos().add(0, 1, 0), InvUtils.findInHotbar(Items.COBWEB), rotate.get(), 0, false);
+            BlockUtils.place(target.blockPosition().offset(0, 1, 0), InvUtils.findInHotbar(Items.COBWEB), rotate.get(), 0, false);
         }
     }
 }

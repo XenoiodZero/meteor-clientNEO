@@ -8,9 +8,8 @@ package meteordevelopment.meteorclient.systems.proxies;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.ISerializable;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import java.net.InetSocketAddress;
 import java.util.Objects;
 
@@ -73,8 +72,8 @@ public class Proxy implements ISerializable<Proxy> {
     );
 
     private Proxy() {}
-    public Proxy(NbtElement tag) {
-        fromTag((NbtCompound) tag);
+    public Proxy(Tag tag) {
+        fromTag((CompoundTag) tag);
     }
 
     public boolean resolveAddress() {
@@ -139,8 +138,8 @@ public class Proxy implements ISerializable<Proxy> {
     }
 
     @Override
-    public NbtCompound toTag() {
-        NbtCompound tag = new NbtCompound();
+    public CompoundTag toTag() {
+        CompoundTag tag = new CompoundTag();
 
         tag.put("settings", settings.toTag());
 
@@ -148,7 +147,7 @@ public class Proxy implements ISerializable<Proxy> {
     }
 
     @Override
-    public Proxy fromTag(NbtCompound tag) {
+    public Proxy fromTag(CompoundTag tag) {
         if (tag.contains("settings")) {
             settings.fromTag(tag.getCompound("settings"));
         }

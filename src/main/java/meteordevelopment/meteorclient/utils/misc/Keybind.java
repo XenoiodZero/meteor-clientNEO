@@ -7,8 +7,7 @@ package meteordevelopment.meteorclient.utils.misc;
 
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
-import net.minecraft.nbt.NbtCompound;
-
+import net.minecraft.nbt.CompoundTag;
 import java.util.Objects;
 
 import static org.lwjgl.glfw.GLFW.*;
@@ -155,8 +154,8 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
     // Serialization
 
     @Override
-    public NbtCompound toTag() {
-        NbtCompound tag = new NbtCompound();
+    public CompoundTag toTag() {
+        CompoundTag tag = new CompoundTag();
 
         tag.putBoolean("isKey", isKey);
         tag.putInt("value", value);
@@ -166,7 +165,7 @@ public class Keybind implements ISerializable<Keybind>, ICopyable<Keybind> {
     }
 
     @Override
-    public Keybind fromTag(NbtCompound tag) {
+    public Keybind fromTag(CompoundTag tag) {
         isKey = tag.getBoolean("isKey");
         value = tag.getInt("value");
         modifiers = tag.getInt("modifiers");

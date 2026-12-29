@@ -10,7 +10,7 @@ import meteordevelopment.meteorclient.gui.WindowScreen;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.block.Block;
+import net.minecraft.world.level.block.Block;
 
 public class ESPBlockDataScreen extends WindowScreen {
     private final ESPBlockData blockData;

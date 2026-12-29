@@ -6,14 +6,12 @@
 package meteordevelopment.meteorclient;
 
 import meteordevelopment.meteorclient.asm.Asm;
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLLoader;
+import net.neoforged.fml.loading.LoadingModList;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
-import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
-import sun.misc.Unsafe;
 
-import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Set;
 
@@ -23,56 +21,41 @@ public class MixinPlugin implements IMixinConfigPlugin {
     private static boolean loaded;
 
     private static boolean isOriginsPresent;
-    private static boolean isIndigoPresent;
     public static boolean isSodiumPresent;
     private static boolean isLithiumPresent;
     public static boolean isIrisPresent;
-    private static boolean isVFPPresent;
+    private static boolean isBaritonePresent;
+    private static boolean isBaritoneComeCommandPresent;
 
     @Override
     public void onLoad(String mixinPackage) {
         if (loaded) return;
 
-        try {
-            // Get class loader
-            ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
-            Class<?> classLoaderClass = classLoader.getClass();
+        Asm.init();
 
-            // Get delegate
-            Field delegateField = classLoaderClass.getDeclaredField("delegate");
-            delegateField.setAccessible(true);
-            Object delegate = delegateField.get(classLoader);
-            Class<?> delegateClass = delegate.getClass();
-
-            // Get mixinTransformer field
-            Field mixinTransformerField = delegateClass.getDeclaredField("mixinTransformer");
-            mixinTransformerField.setAccessible(true);
-
-            // Get unsafe
-            Field unsafeField = Unsafe.class.getDeclaredField("theUnsafe");
-            unsafeField.setAccessible(true);
-            Unsafe unsafe = (Unsafe) unsafeField.get(null);
-
-            // Create Asm
-            Asm.init();
-
-            // Change delegate
-            Asm.Transformer mixinTransformer = (Asm.Transformer) unsafe.allocateInstance(Asm.Transformer.class);
-            mixinTransformer.delegate = (IMixinTransformer) mixinTransformerField.get(delegate);
-
-            mixinTransformerField.set(delegate, mixinTransformer);
-        } catch (NoSuchFieldException | IllegalAccessException | InstantiationException e) {
-            e.printStackTrace();
-        }
-
-        isIndigoPresent = FabricLoader.getInstance().isModLoaded("fabric-renderer-indigo");
-        isOriginsPresent = FabricLoader.getInstance().isModLoaded("origins");
-        isSodiumPresent = FabricLoader.getInstance().isModLoaded("sodium");
-        isLithiumPresent = FabricLoader.getInstance().isModLoaded("lithium");
-        isIrisPresent = FabricLoader.getInstance().isModLoaded("iris");
-        isVFPPresent = FabricLoader.getInstance().isModLoaded("viafabricplus");
+        LoadingModList modList = FMLLoader.getLoadingModList();
+        isOriginsPresent = isModPresent(modList, "origins");
+        isSodiumPresent = isModPresent(modList, "sodium");
+        isLithiumPresent = isModPresent(modList, "lithium");
+        isIrisPresent = isModPresent(modList, "iris");
+        // Note: Baritone's standalone NeoForge 1.11.2 neoforge.mods.toml declares modId="baritoe"
+        isBaritonePresent = isModPresent(modList, "baritone")
+            || isModPresent(modList, "baritoe")
+            || isModPresent(modList, "baritone_api")
+            || hasClassResource("baritone/api/BaritoneAPI.class");
+        isBaritoneComeCommandPresent = isBaritonePresent && hasClassResource("baritone/command/defaults/ComeCommand.class");
 
         loaded = true;
+    }
+
+    private static boolean isModPresent(LoadingModList modList, String modId) {
+        return modList != null && modList.getModFileById(modId) != null;
+    }
+
+    private static boolean hasClassResource(String resourcePath) {
+        ClassLoader cl = Thread.currentThread().getContextClassLoader();
+        if (cl != null && cl.getResource(resourcePath) != null) return true;
+        return MixinPlugin.class.getClassLoader().getResource(resourcePath) != null;
     }
 
     @Override
@@ -91,16 +74,13 @@ public class MixinPlugin implements IMixinConfigPlugin {
         else if (mixinClassName.startsWith(mixinPackage + ".sodium")) {
             return isSodiumPresent;
         }
-        else if (mixinClassName.startsWith(mixinPackage + ".indigo")) {
-            return isIndigoPresent;
-        }
         else if (mixinClassName.startsWith(mixinPackage + ".lithium")) {
             return isLithiumPresent;
         }
-        else if (mixinClassName.startsWith(mixinPackage + ".viafabricplus")) {
-            return isVFPPresent;
+        else if (mixinClassName.startsWith(mixinPackage + ".baritone")) {
+            if (mixinClassName.endsWith("ComeCommandMixin")) return isBaritoneComeCommandPresent;
+            return isBaritonePresent;
         }
-
 
         return true;
     }
@@ -117,5 +97,9 @@ public class MixinPlugin implements IMixinConfigPlugin {
     public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
 
     @Override
-    public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
+    public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (Asm.INSTANCE != null) {
+            Asm.INSTANCE.postApply(targetClassName, targetClass);
+        }
+    }
 }

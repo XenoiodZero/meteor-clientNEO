@@ -5,9 +5,9 @@
 
 package meteordevelopment.meteorclient.mixininterface;
 
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 public interface IItemEntity {
-    Vec3d getRotation();
-    void setRotation(Vec3d rotation);
+    Vec3 getRotation();
+    void setRotation(Vec3 rotation);
 }

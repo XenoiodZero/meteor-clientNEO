@@ -5,25 +5,26 @@
 
 package meteordevelopment.meteorclient.utils.tooltip;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.tooltip.TooltipComponent;
-import net.minecraft.client.render.DiffuseLighting;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.passive.GoatEntity;
-import net.minecraft.entity.passive.SquidEntity;
-import net.minecraft.util.math.RotationAxis;
 import org.joml.Quaternionf;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Squid;
+import net.minecraft.world.entity.animal.goat.Goat;
+
 // Thanks to
 // https://github.com/Queerbric/Inspecio/blob/1.17/src/main/java/io/github/queerbric/inspecio/tooltip/EntityTooltipComponent.java
-public class EntityTooltipComponent implements MeteorTooltipData, TooltipComponent {
+public class EntityTooltipComponent implements MeteorTooltipData, ClientTooltipComponent {
     protected final Entity entity;
 
     public EntityTooltipComponent(Entity entity) {
@@ -31,7 +32,7 @@ public class EntityTooltipComponent implements MeteorTooltipData, TooltipCompone
     }
 
     @Override
-    public TooltipComponent getComponent() {
+    public ClientTooltipComponent getComponent() {
         return this;
     }
 
@@ -41,31 +42,31 @@ public class EntityTooltipComponent implements MeteorTooltipData, TooltipCompone
     }
 
     @Override
-    public int getWidth(TextRenderer textRenderer) {
+    public int getWidth(Font textRenderer) {
         return 60;
     }
 
     @Override
-    public void drawItems(TextRenderer textRenderer, int x, int y, DrawContext context) {
-        MatrixStack matrices = context.getMatrices();
-        matrices.push();
+    public void renderImage(Font textRenderer, int x, int y, GuiGraphics context) {
+        PoseStack matrices = context.pose();
+        matrices.pushPose();
         matrices.translate(15, 2, 0);
-        entity.setVelocity(1.f, 1.f, 1.f);
+        entity.setDeltaMovement(1.f, 1.f, 1.f);
         renderEntity(matrices, x, y);
-        matrices.pop();
+        matrices.popPose();
     }
 
-    protected void renderEntity(MatrixStack matrices, int x, int y) {
+    protected void renderEntity(PoseStack matrices, int x, int y) {
         if (mc.player == null) return;
         float size = 24;
-        if (Math.max(entity.getWidth(), entity.getHeight()) > 1.0) {
-            size /= Math.max(entity.getWidth(), entity.getHeight());
+        if (Math.max(entity.getBbWidth(), entity.getBbHeight()) > 1.0) {
+            size /= Math.max(entity.getBbWidth(), entity.getBbHeight());
         }
-        DiffuseLighting.disableGuiDepthLighting();
-        matrices.push();
+        Lighting.setupForFlatItems();
+        matrices.pushPose();
         int yOffset = 16;
 
-        if (entity instanceof SquidEntity) {
+        if (entity instanceof Squid) {
             size = 16;
             yOffset = 2;
         }
@@ -74,23 +75,23 @@ public class EntityTooltipComponent implements MeteorTooltipData, TooltipCompone
         matrices.scale(1f, 1f, -1);
         matrices.translate(0, 0, 1000);
         matrices.scale(size, size, size);
-        Quaternionf quaternion = RotationAxis.POSITIVE_Z.rotationDegrees(180.f);
-        Quaternionf quaternion2 = RotationAxis.POSITIVE_X.rotationDegrees(-10.f);
+        Quaternionf quaternion = Axis.ZP.rotationDegrees(180.f);
+        Quaternionf quaternion2 = Axis.XP.rotationDegrees(-10.f);
         hamiltonProduct(quaternion, quaternion2);
-        matrices.multiply(quaternion);
+        matrices.mulPose(quaternion);
         setupAngles();
         EntityRenderDispatcher entityRenderDispatcher = mc.getEntityRenderDispatcher();
         quaternion2.conjugate();
-        entityRenderDispatcher.setRotation(quaternion2);
-        entityRenderDispatcher.setRenderShadows(false);
-        VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
-        entity.age = mc.player.age;
+        entityRenderDispatcher.overrideCameraOrientation(quaternion2);
+        entityRenderDispatcher.setRenderShadow(false);
+        MultiBufferSource.BufferSource immediate = mc.renderBuffers().bufferSource();
+        entity.tickCount = mc.player.tickCount;
         entity.setCustomNameVisible(false);
         entityRenderDispatcher.render(entity, 0, 0, 0, 0.f, 1.f, matrices, immediate, 15728880);
-        immediate.draw();
-        entityRenderDispatcher.setRenderShadows(true);
-        matrices.pop();
-        DiffuseLighting.enableGuiDepthLighting();
+        immediate.endBatch();
+        entityRenderDispatcher.setRenderShadow(true);
+        matrices.popPose();
+        Lighting.setupFor3DItems();
     }
 
     public void hamiltonProduct(Quaternionf q, Quaternionf other) {
@@ -110,12 +111,12 @@ public class EntityTooltipComponent implements MeteorTooltipData, TooltipCompone
 
     protected void setupAngles() {
         float yaw = (((float) System.currentTimeMillis() / 10) % 360);
-        entity.setYaw(yaw);
-        entity.setHeadYaw(yaw);
-        entity.setPitch(0.f);
+        entity.setYRot(yaw);
+        entity.setYHeadRot(yaw);
+        entity.setXRot(0.f);
         if (entity instanceof LivingEntity livingEntity) {
-            if (entity instanceof GoatEntity) livingEntity.headYaw = yaw;
-            livingEntity.bodyYaw = yaw;
+            if (entity instanceof Goat) livingEntity.yHeadRot = yaw;
+            livingEntity.yBodyRot = yaw;
         }
     }
 }

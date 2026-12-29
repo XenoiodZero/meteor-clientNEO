@@ -14,11 +14,11 @@ import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.server.network.ServerPlayNetworkHandler;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.phys.Vec3;
 
 public class Flight extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -98,8 +98,8 @@ public class Flight extends Module {
     public void onActivate() {
         if (mode.get() == Mode.Abilities && !mc.player.isSpectator()) {
             mc.player.getAbilities().flying = true;
-            if (mc.player.getAbilities().creativeMode) return;
-            mc.player.getAbilities().allowFlying = true;
+            if (mc.player.getAbilities().instabuild) return;
+            mc.player.getAbilities().mayfly = true;
         }
     }
 
@@ -112,9 +112,9 @@ public class Flight extends Module {
 
     @EventHandler
     private void onPreTick(TickEvent.Pre event) {
-        float currentYaw = mc.player.getYaw();
-        if (mc.player.fallDistance >= 3f && currentYaw == lastYaw && mc.player.getVelocity().length() < 0.003d) {
-            mc.player.setYaw(currentYaw + (flip ? 1 : -1));
+        float currentYaw = mc.player.getYRot();
+        if (mc.player.fallDistance >= 3f && currentYaw == lastYaw && mc.player.getDeltaMovement().length() < 0.003d) {
+            mc.player.setYRot(currentYaw + (flip ? 1 : -1));
             flip = !flip;
         }
         lastYaw = currentYaw;
@@ -150,33 +150,33 @@ public class Flight extends Module {
             if (shouldReturn) return;
         }
 
-        if (mc.player.getYaw() != lastYaw) mc.player.setYaw(lastYaw);
+        if (mc.player.getYRot() != lastYaw) mc.player.setYRot(lastYaw);
 
         switch (mode.get()) {
             case Velocity -> {
                 mc.player.getAbilities().flying = false;
-                mc.player.setVelocity(0, 0, 0);
-                Vec3d playerVelocity = mc.player.getVelocity();
-                if (mc.options.jumpKey.isPressed())
+                mc.player.setDeltaMovement(0, 0, 0);
+                Vec3 playerVelocity = mc.player.getDeltaMovement();
+                if (mc.options.keyJump.isDown())
                     playerVelocity = playerVelocity.add(0, speed.get() * (verticalSpeedMatch.get() ? 10f : 5f), 0);
-                if (mc.options.sneakKey.isPressed())
+                if (mc.options.keyShift.isDown())
                     playerVelocity = playerVelocity.subtract(0, speed.get() * (verticalSpeedMatch.get() ? 10f : 5f), 0);
-                mc.player.setVelocity(playerVelocity);
+                mc.player.setDeltaMovement(playerVelocity);
                 if (noSneak.get()) {
                     mc.player.setOnGround(false);
                 }
             }
             case Abilities -> {
                 if (mc.player.isSpectator()) return;
-                mc.player.getAbilities().setFlySpeed(speed.get().floatValue());
+                mc.player.getAbilities().setFlyingSpeed(speed.get().floatValue());
                 mc.player.getAbilities().flying = true;
-                if (mc.player.getAbilities().creativeMode) return;
-                mc.player.getAbilities().allowFlying = true;
+                if (mc.player.getAbilities().instabuild) return;
+                mc.player.getAbilities().mayfly = true;
             }
         }
     }
 
-    private void antiKickPacket(PlayerMoveC2SPacket packet, double currentY) {
+    private void antiKickPacket(ServerboundMovePlayerPacket packet, double currentY) {
         // maximum time we can be "floating" is 80 ticks, so 4 seconds max
         if (this.delayLeft <= 0 && this.lastPacketY != Double.MAX_VALUE &&
             shouldFlyDown(currentY, this.lastPacketY) && isEntityOnAir(mc.player)) {
@@ -189,11 +189,11 @@ public class Flight extends Module {
     }
 
     /**
-     * @see ServerPlayNetworkHandler#onPlayerMove(PlayerMoveC2SPacket)
+     * @see ServerGamePacketListenerImpl#handleMovePlayer(ServerboundMovePlayerPacket)
      */
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
-        if (!(event.packet instanceof PlayerMoveC2SPacket packet) || antiKickMode.get() != AntiKickMode.Packet) return;
+        if (!(event.packet instanceof ServerboundMovePlayerPacket packet) || antiKickMode.get() != AntiKickMode.Packet) return;
 
         double currentY = packet.getY(Double.MAX_VALUE);
         if (currentY != Double.MAX_VALUE) {
@@ -201,18 +201,18 @@ public class Flight extends Module {
         } else {
             // if the packet is a LookAndOnGround packet or an OnGroundOnly packet then we need to
             // make it a Full packet or a PositionAndOnGround packet respectively, so it has a Y value
-            PlayerMoveC2SPacket fullPacket;
-            if (packet.changesLook()) {
-                fullPacket = new PlayerMoveC2SPacket.Full(
+            ServerboundMovePlayerPacket fullPacket;
+            if (packet.hasRotation()) {
+                fullPacket = new ServerboundMovePlayerPacket.PosRot(
                     mc.player.getX(),
                     mc.player.getY(),
                     mc.player.getZ(),
-                    packet.getYaw(0),
-                    packet.getPitch(0),
+                    packet.getYRot(0),
+                    packet.getXRot(0),
                     packet.isOnGround()
                 );
             } else {
-                fullPacket = new PlayerMoveC2SPacket.PositionAndOnGround(
+                fullPacket = new ServerboundMovePlayerPacket.Pos(
                     mc.player.getX(),
                     mc.player.getY(),
                     mc.player.getZ(),
@@ -221,7 +221,7 @@ public class Flight extends Module {
             }
             event.cancel();
             antiKickPacket(fullPacket, mc.player.getY());
-            mc.getNetworkHandler().sendPacket(fullPacket);
+            mc.getConnection().send(fullPacket);
         }
     }
 
@@ -233,14 +233,14 @@ public class Flight extends Module {
 
     private void abilitiesOff() {
         mc.player.getAbilities().flying = false;
-        mc.player.getAbilities().setFlySpeed(0.05f);
-        if (mc.player.getAbilities().creativeMode) return;
-        mc.player.getAbilities().allowFlying = false;
+        mc.player.getAbilities().setFlyingSpeed(0.05f);
+        if (mc.player.getAbilities().instabuild) return;
+        mc.player.getAbilities().mayfly = false;
     }
 
     // Copied from ServerPlayNetworkHandler#isEntityOnAir
     private boolean isEntityOnAir(Entity entity) {
-        return entity.getWorld().getStatesInBox(entity.getBoundingBox().expand(0.0625).stretch(0.0, -0.55, 0.0)).allMatch(AbstractBlock.AbstractBlockState::isAir);
+        return entity.level().getBlockStates(entity.getBoundingBox().inflate(0.0625).expandTowards(0.0, -0.55, 0.0)).allMatch(BlockBehaviour.BlockStateBase::isAir);
     }
 
     public float getOffGroundSpeed() {

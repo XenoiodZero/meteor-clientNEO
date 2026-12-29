@@ -15,10 +15,10 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.listeners.ConsumerListener;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 public class Blur extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -175,7 +175,7 @@ public class Blur extends Module {
         PostProcessRenderer.beginRender();
 
         // Initial downsample
-        renderToFbo(fbos[0], MinecraftClient.getInstance().getFramebuffer().getColorAttachment(), shaderDown, offset);
+        renderToFbo(fbos[0], Minecraft.getInstance().getMainRenderTarget().getColorTextureId(), shaderDown, offset);
 
         // Downsample
         for (int i = 0; i < iterations; i++) {
@@ -188,7 +188,7 @@ public class Blur extends Module {
         }
 
         // Render output
-        MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
         shaderPassthrough.bind();
         GL.bindTexture(fbos[0].texture);
         shaderPassthrough.set("uTexture", 0);
@@ -217,10 +217,10 @@ public class Blur extends Module {
 
     private boolean shouldRender() {
         if (!isActive()) return false;
-        Screen screen = mc.currentScreen;
+        Screen screen = mc.screen;
 
         if (screen instanceof WidgetScreen) return meteor.get();
-        if (screen instanceof HandledScreen) return inventories.get();
+        if (screen instanceof AbstractContainerScreen) return inventories.get();
         if (screen instanceof ChatScreen) return chat.get();
         if (screen != null) return other.get();
 

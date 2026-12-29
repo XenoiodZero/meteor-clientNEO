@@ -42,8 +42,8 @@ public class Framebuffer {
         GL.textureParam(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
         // Set the width and height of the framebuffer
-        width = (int) (mc.getWindow().getFramebufferWidth() * sizeMulti);
-        height = (int) (mc.getWindow().getFramebufferHeight() * sizeMulti);
+        width = (int) (mc.getWindow().getWidth() * sizeMulti);
+        height = (int) (mc.getWindow().getHeight() * sizeMulti);
 
         GL.textureImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, null);
         GL.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
@@ -63,7 +63,7 @@ public class Framebuffer {
     }
 
     public void unbind() {
-        mc.getFramebuffer().beginWrite(false);
+        mc.getMainRenderTarget().bindWrite(false);
     }
 
     public void resize() {

@@ -5,10 +5,10 @@
 
 package meteordevelopment.meteorclient.settings;
 
-import net.minecraft.nbt.NbtCompound;
 import org.joml.Vector3d;
 
 import java.util.function.Consumer;
+import net.minecraft.nbt.CompoundTag;
 
 public class Vector3dSetting extends Setting<Vector3d> {
     public final double min, max;
@@ -56,8 +56,8 @@ public class Vector3dSetting extends Setting<Vector3d> {
     }
 
     @Override
-    protected NbtCompound save(NbtCompound tag) {
-        NbtCompound valueTag = new NbtCompound();
+    protected CompoundTag save(CompoundTag tag) {
+        CompoundTag valueTag = new CompoundTag();
         valueTag.putDouble("x", get().x);
         valueTag.putDouble("y", get().y);
         valueTag.putDouble("z", get().z);
@@ -68,8 +68,8 @@ public class Vector3dSetting extends Setting<Vector3d> {
     }
 
     @Override
-    protected Vector3d load(NbtCompound tag) {
-        NbtCompound valueTag = tag.getCompound("value");
+    protected Vector3d load(CompoundTag tag) {
+        CompoundTag valueTag = tag.getCompound("value");
 
         set(valueTag.getDouble("x"), valueTag.getDouble("y"), valueTag.getDouble("z"));
 

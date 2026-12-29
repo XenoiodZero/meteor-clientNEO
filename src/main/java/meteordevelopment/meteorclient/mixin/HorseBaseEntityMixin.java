@@ -6,16 +6,16 @@
 package meteordevelopment.meteorclient.mixin;
 
 import meteordevelopment.meteorclient.mixininterface.IHorseBaseEntity;
-import net.minecraft.entity.passive.AbstractHorseEntity;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(AbstractHorseEntity.class)
+@Mixin(AbstractHorse.class)
 public abstract class HorseBaseEntityMixin implements IHorseBaseEntity {
-    @Shadow protected abstract void setHorseFlag(int bitmask, boolean flag);
+    @Shadow protected abstract void setFlag(int bitmask, boolean flag);
 
     @Override
     public void setSaddled(boolean saddled) {
-        setHorseFlag(4, saddled);
+        setFlag(4, saddled);
     }
 }

@@ -5,28 +5,28 @@
 
 package meteordevelopment.meteorclient.mixin;
 
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.message.LastSeenMessagesCollector;
-import net.minecraft.network.message.MessageChain;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.resource.featuretoggle.FeatureSet;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.chat.LastSeenMessagesTracker;
+import net.minecraft.network.chat.SignedMessageChain;
+import net.minecraft.world.flag.FeatureFlagSet;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(ClientPlayNetworkHandler.class)
+@Mixin(ClientPacketListener.class)
 public interface ClientPlayNetworkHandlerAccessor {
-    @Accessor("chunkLoadDistance")
+    @Accessor("serverChunkRadius")
     int getChunkLoadDistance();
 
-    @Accessor("messagePacker")
-    MessageChain.Packer getMessagePacker();
+    @Accessor("signedMessageEncoder")
+    SignedMessageChain.Encoder getMessagePacker();
 
-    @Accessor("lastSeenMessagesCollector")
-    LastSeenMessagesCollector getLastSeenMessagesCollector();
+    @Accessor("lastSeenMessages")
+    LastSeenMessagesTracker getLastSeenMessagesCollector();
 
-    @Accessor("combinedDynamicRegistries")
-    DynamicRegistryManager.Immutable getCombinedDynamicRegistries();
+    @Accessor("registryAccess")
+    RegistryAccess.Frozen getCombinedDynamicRegistries();
 
     @Accessor("enabledFeatures")
-    FeatureSet getEnabledFeatures();
+    FeatureFlagSet getEnabledFeatures();
 }

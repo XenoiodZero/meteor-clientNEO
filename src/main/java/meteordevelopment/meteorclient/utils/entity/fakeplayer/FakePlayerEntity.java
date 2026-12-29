@@ -6,39 +6,39 @@
 package meteordevelopment.meteorclient.utils.entity.fakeplayer;
 
 import com.mojang.authlib.GameProfile;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.entity.player.PlayerEntity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.entity.player.Player;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
-public class FakePlayerEntity extends OtherClientPlayerEntity {
+public class FakePlayerEntity extends RemotePlayer {
     public boolean doNotPush, hideWhenInsideCamera;
 
-    public FakePlayerEntity(PlayerEntity player, String name, float health, boolean copyInv) {
-        super(mc.world, new GameProfile(UUID.randomUUID(), name));
+    public FakePlayerEntity(Player player, String name, float health, boolean copyInv) {
+        super(mc.level, new GameProfile(UUID.randomUUID(), name));
 
-        copyPositionAndRotation(player);
+        copyPosition(player);
 
-        prevYaw = getYaw();
-        prevPitch = getPitch();
-        headYaw = player.headYaw;
-        prevHeadYaw = headYaw;
-        bodyYaw = player.bodyYaw;
-        prevBodyYaw = bodyYaw;
+        yRotO = getYRot();
+        xRotO = getXRot();
+        yHeadRot = player.yHeadRot;
+        yHeadRotO = yHeadRot;
+        yBodyRot = player.yBodyRot;
+        yBodyRotO = yBodyRot;
 
-        Byte playerModel = player.getDataTracker().get(PlayerEntity.PLAYER_MODEL_PARTS);
-        dataTracker.set(PlayerEntity.PLAYER_MODEL_PARTS, playerModel);
+        Byte playerModel = player.getEntityData().get(Player.DATA_PLAYER_MODE_CUSTOMISATION);
+        entityData.set(Player.DATA_PLAYER_MODE_CUSTOMISATION, playerModel);
 
-        getAttributes().setFrom(player.getAttributes());
+        getAttributes().assignAllValues(player.getAttributes());
         setPose(player.getPose());
 
-        capeX = getX();
-        capeY = getY();
-        capeZ = getZ();
+        xCloak = getX();
+        yCloak = getY();
+        zCloak = getZ();
 
         if (health <= 20) {
             setHealth(health);
@@ -47,26 +47,26 @@ public class FakePlayerEntity extends OtherClientPlayerEntity {
             setAbsorptionAmount(health - 20);
         }
 
-        if (copyInv) getInventory().clone(player.getInventory());
+        if (copyInv) getInventory().replaceWith(player.getInventory());
     }
 
     public void spawn() {
         unsetRemoved();
-        mc.world.addEntity(this);
+        mc.level.addEntity(this);
     }
 
     public void despawn() {
-        mc.world.removeEntity(getId(), RemovalReason.DISCARDED);
+        mc.level.removeEntity(getId(), RemovalReason.DISCARDED);
         setRemoved(RemovalReason.DISCARDED);
     }
 
     @Nullable
     @Override
-    protected PlayerListEntry getPlayerListEntry() {
-        if (playerListEntry == null) {
-            playerListEntry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+    protected PlayerInfo getPlayerInfo() {
+        if (playerInfo == null) {
+            playerInfo = mc.getConnection().getPlayerInfo(mc.player.getUUID());
         }
 
-        return playerListEntry;
+        return playerInfo;
     }
 }

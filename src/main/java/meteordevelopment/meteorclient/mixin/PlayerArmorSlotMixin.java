@@ -7,33 +7,33 @@ package meteordevelopment.meteorclient.mixin;
 
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.misc.InventoryTweaks;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 
-@Mixin(targets = "net/minecraft/screen/PlayerScreenHandler$1")
+@Mixin(targets = "net/minecraft/world/inventory/InventoryMenu$1")
 public abstract class PlayerArmorSlotMixin extends Slot {
-    public PlayerArmorSlotMixin(Inventory inventory, int index, int x, int y) {
+    public PlayerArmorSlotMixin(Container inventory, int index, int x, int y) {
         super(inventory, index, x, y);
     }
 
     @Override
-    public int getMaxItemCount() {
+    public int getMaxStackSize() {
         if (Modules.get().get(InventoryTweaks.class).armorStorage()) return 64;
-        return super.getMaxItemCount();
+        return super.getMaxStackSize();
     }
 
     @Override
-    public boolean canInsert(ItemStack stack) {
+    public boolean mayPlace(ItemStack stack) {
         if (Modules.get().get(InventoryTweaks.class).armorStorage()) return true;
-        return super.canInsert(stack);
+        return super.mayPlace(stack);
     }
 
     @Override
-    public boolean canTakeItems(PlayerEntity playerEntity) {
+    public boolean mayPickup(Player playerEntity) {
         if (Modules.get().get(InventoryTweaks.class).armorStorage()) return true;
-        return super.canTakeItems(playerEntity);
+        return super.mayPickup(playerEntity);
     }
 }

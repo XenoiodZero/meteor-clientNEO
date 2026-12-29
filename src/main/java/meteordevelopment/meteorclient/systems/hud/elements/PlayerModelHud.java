@@ -12,11 +12,11 @@ import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -106,13 +106,13 @@ public class PlayerModelHud extends HudElement {
     @Override
     public void render(HudRenderer renderer) {
         renderer.post(() -> {
-            PlayerEntity player = mc.player;
+            Player player = mc.player;
             if (player == null) return;
 
             float offset = centerOrientation.get() == CenterOrientation.North ? 180 : 0;
 
-            float yaw = copyYaw.get() ? MathHelper.wrapDegrees(player.prevYaw + (player.getYaw() - player.prevYaw) * mc.getRenderTickCounter().getTickDelta(true) + offset) : (float) customYaw.get();
-            float pitch = copyPitch.get() ? player.getPitch() : (float) customPitch.get();
+            float yaw = copyYaw.get() ? Mth.wrapDegrees(player.yRotO + (player.getYRot() - player.yRotO) * mc.getTimer().getGameTimeDeltaPartialTick(true) + offset) : (float) customYaw.get();
+            float pitch = copyPitch.get() ? player.getXRot() : (float) customPitch.get();
 
             drawEntity(renderer.drawContext, x, y, (int) (30 * scale.get()), -yaw, -pitch, player);
         });
@@ -138,7 +138,7 @@ public class PlayerModelHud extends HudElement {
      * Additionally, it uses OpenGL scissors, which causes the player model to get cut when the Minecraft GUI scale is not 1x.
      * This version of drawEntity should fix these issues.
      */
-    private void drawEntity(DrawContext context, int x, int y, int size, float yaw, float pitch, LivingEntity entity) {
+    private void drawEntity(GuiGraphics context, int x, int y, int size, float yaw, float pitch, LivingEntity entity) {
 
         float tanYaw = (float) Math.atan((yaw) / 40.0f);
         float tanPitch = (float) Math.atan((pitch) / 40.0f);
@@ -151,18 +151,18 @@ public class PlayerModelHud extends HudElement {
 
         // The drawEntity command draws the entity using some entity parameters, so we'll have to manipulate some of
         // those to draw as we want. But first, we'll save the previous values, so we can restore them later.
-        float previousBodyYaw = entity.bodyYaw;
-        float previousYaw = entity.getYaw();
-        float previousPitch = entity.getPitch();
-        float previousPrevHeadYaw = entity.prevHeadYaw; // A perplexing name, I know!
-        float prevHeadYaw = entity.headYaw;
+        float previousBodyYaw = entity.yBodyRot;
+        float previousYaw = entity.getYRot();
+        float previousPitch = entity.getXRot();
+        float previousPrevHeadYaw = entity.yHeadRotO; // A perplexing name, I know!
+        float prevHeadYaw = entity.yHeadRot;
 
         // Apply the rotation parameters
-        entity.bodyYaw = 180.0f + tanYaw * 20.0f;
-        entity.setYaw(180.0f + tanYaw * 40.0f);
-        entity.setPitch(-tanPitch * 20.0f);
-        entity.headYaw = entity.getYaw();
-        entity.prevHeadYaw = entity.getYaw();
+        entity.yBodyRot = 180.0f + tanYaw * 20.0f;
+        entity.setYRot(180.0f + tanYaw * 40.0f);
+        entity.setXRot(-tanPitch * 20.0f);
+        entity.yHeadRot = entity.getYRot();
+        entity.yHeadRotO = entity.getYRot();
 
         // Recall the player's origin is now the bottom-center corner, so we'll have to offset the draw by half the width
         // to get it to render in the center.
@@ -171,14 +171,14 @@ public class PlayerModelHud extends HudElement {
         // The vector3 parameter applies a translation to the player's model. Given that we're simply offsetting
         // the draw in the x and y parameters, we won't really need this, so we'll set it to default.
         // It doesn't seem like quaternionf2 does anything, so we'll leave it null to save some computation.
-        InventoryScreen.drawEntity(context, x + getWidth() / 2, y + getHeight() * 0.9f, size, new Vector3f(), quaternion, null, entity);
+        InventoryScreen.renderEntityInInventory(context, x + getWidth() / 2, y + getHeight() * 0.9f, size, new Vector3f(), quaternion, null, entity);
 
         // Restore the previous values
-        entity.bodyYaw = previousBodyYaw;
-        entity.setYaw(previousYaw);
-        entity.setPitch(previousPitch);
-        entity.prevHeadYaw = previousPrevHeadYaw;
-        entity.headYaw = prevHeadYaw;
+        entity.yBodyRot = previousBodyYaw;
+        entity.setYRot(previousYaw);
+        entity.setXRot(previousPitch);
+        entity.yHeadRotO = previousPrevHeadYaw;
+        entity.yHeadRot = prevHeadYaw;
     }
 
     private enum CenterOrientation {

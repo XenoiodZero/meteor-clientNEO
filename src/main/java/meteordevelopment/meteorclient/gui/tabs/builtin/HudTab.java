@@ -16,9 +16,9 @@ import meteordevelopment.meteorclient.gui.widgets.pressable.WCheckbox;
 import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.screens.HudEditorScreen;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.nbt.CompoundTag;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -73,7 +73,7 @@ public class HudTab extends Tab {
         }
 
         @Override
-        protected void onRenderBefore(DrawContext drawContext, float delta) {
+        protected void onRenderBefore(GuiGraphics drawContext, float delta) {
             HudEditorScreen.renderElements(drawContext);
         }
 
@@ -84,7 +84,7 @@ public class HudTab extends Tab {
 
         @Override
         public boolean fromClipboard() {
-            NbtCompound clipboard = NbtUtils.fromClipboard(hud.settings.toTag());
+            CompoundTag clipboard = NbtUtils.fromClipboard(hud.settings.toTag());
 
             if (clipboard != null) {
                 hud.settings.fromTag(clipboard);

@@ -12,9 +12,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import meteordevelopment.meteorclient.settings.Setting;
-import net.minecraft.command.CommandSource;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.resources.ResourceLocation;
 import java.util.concurrent.CompletableFuture;
 
 public class SettingValueArgumentType implements ArgumentType<String> {
@@ -47,11 +46,11 @@ public class SettingValueArgumentType implements ArgumentType<String> {
             return Suggestions.empty();
         }
 
-        Iterable<Identifier> identifiers = setting.getIdentifierSuggestions();
+        Iterable<ResourceLocation> identifiers = setting.getIdentifierSuggestions();
         if (identifiers != null) {
-            return CommandSource.suggestIdentifiers(identifiers, builder);
+            return SharedSuggestionProvider.suggestResource(identifiers, builder);
         }
 
-        return CommandSource.suggestMatching(setting.getSuggestions(), builder);
+        return SharedSuggestionProvider.suggest(setting.getSuggestions(), builder);
     }
 }

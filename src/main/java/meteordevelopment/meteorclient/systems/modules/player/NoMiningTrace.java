@@ -11,10 +11,9 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.item.PickaxeItem;
-
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.PickaxeItem;
 import java.util.Set;
 
 public class NoMiningTrace extends Module {
@@ -41,7 +40,7 @@ public class NoMiningTrace extends Module {
     public boolean canWork(Entity entity) {
         if (!isActive()) return false;
 
-        return (!onlyWhenHoldingPickaxe.get() || mc.player.getMainHandStack().getItem() instanceof PickaxeItem || mc.player.getOffHandStack().getItem() instanceof PickaxeItem) &&
+        return (!onlyWhenHoldingPickaxe.get() || mc.player.getMainHandItem().getItem() instanceof PickaxeItem || mc.player.getOffhandItem().getItem() instanceof PickaxeItem) &&
             (entity == null || !entities.get().contains(entity.getType()));
     }
 }

@@ -16,7 +16,7 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.KeyMapping;
 
 public class AutoWalk extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -69,10 +69,10 @@ public class AutoWalk extends Module {
     private void onTick(TickEvent.Pre event) {
         if (mode.get() == Mode.Simple) {
             switch (direction.get()) {
-                case Forwards -> setPressed(mc.options.forwardKey, true);
-                case Backwards -> setPressed(mc.options.backKey, true);
-                case Left -> setPressed(mc.options.leftKey, true);
-                case Right -> setPressed(mc.options.rightKey, true);
+                case Forwards -> setPressed(mc.options.keyUp, true);
+                case Backwards -> setPressed(mc.options.keyDown, true);
+                case Left -> setPressed(mc.options.keyLeft, true);
+                case Right -> setPressed(mc.options.keyRight, true);
             }
         } else {
             if (PathManagers.get() instanceof NopPathManager) {
@@ -83,19 +83,19 @@ public class AutoWalk extends Module {
     }
 
     private void unpress() {
-        setPressed(mc.options.forwardKey, false);
-        setPressed(mc.options.backKey, false);
-        setPressed(mc.options.leftKey, false);
-        setPressed(mc.options.rightKey, false);
+        setPressed(mc.options.keyUp, false);
+        setPressed(mc.options.keyDown, false);
+        setPressed(mc.options.keyLeft, false);
+        setPressed(mc.options.keyRight, false);
     }
 
-    private void setPressed(KeyBinding key, boolean pressed) {
-        key.setPressed(pressed);
+    private void setPressed(KeyMapping key, boolean pressed) {
+        key.setDown(pressed);
         Input.setKeyState(key, pressed);
     }
 
     private void createGoal() {
-        PathManagers.get().moveInDirection(mc.player.getYaw());
+        PathManagers.get().moveInDirection(mc.player.getYRot());
     }
 
     public enum Mode {

@@ -19,23 +19,22 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.entity.EntityUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.GameMode;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -142,7 +141,7 @@ public class Jesus extends Module {
 
     // Other
 
-    private final BlockPos.Mutable blockPos = new BlockPos.Mutable();
+    private final BlockPos.MutableBlockPos blockPos = new BlockPos.MutableBlockPos();
 
     private int tickTimer = 10;
     private int packetTimer = 0;
@@ -176,62 +175,62 @@ public class Jesus extends Module {
         boolean bubbleColumn = isInBubbleColumn;
         isInBubbleColumn = false;
 
-        if ((waterMode.get() == Mode.Bob && mc.player.isTouchingWater()) || (lavaMode.get() == Mode.Bob && mc.player.isInLava())) {
+        if ((waterMode.get() == Mode.Bob && mc.player.isInWater()) || (lavaMode.get() == Mode.Bob && mc.player.isInLava())) {
             double fluidHeight;
             if (mc.player.isInLava()) fluidHeight = mc.player.getFluidHeight(FluidTags.LAVA);
             else fluidHeight = mc.player.getFluidHeight(FluidTags.WATER);
 
-            double swimHeight = mc.player.getSwimHeight();
+            double swimHeight = mc.player.getFluidJumpThreshold();
 
-            if (mc.player.isTouchingWater() && fluidHeight > swimHeight) {
+            if (mc.player.isInWater() && fluidHeight > swimHeight) {
                 ((LivingEntityAccessor) mc.player).swimUpwards(FluidTags.WATER);
-            } else if (mc.player.isOnGround() && fluidHeight <= swimHeight && ((LivingEntityAccessor) mc.player).getJumpCooldown() == 0) {
-                mc.player.jump();
+            } else if (mc.player.onGround() && fluidHeight <= swimHeight && ((LivingEntityAccessor) mc.player).getJumpCooldown() == 0) {
+                mc.player.jumpFromGround();
                 ((LivingEntityAccessor) mc.player).setJumpCooldown(10);
             } else {
                 ((LivingEntityAccessor) mc.player).swimUpwards(FluidTags.LAVA);
             }
         }
 
-        if (mc.player.isTouchingWater() && !waterShouldBeSolid()) return;
-        if (mc.player.isInSwimmingPose()) return;
+        if (mc.player.isInWater() && !waterShouldBeSolid()) return;
+        if (mc.player.isVisuallySwimming()) return;
         if (mc.player.isInLava() && !lavaShouldBeSolid()) return;
 
         // Move up in bubble columns
         if (bubbleColumn) {
-            if (mc.options.jumpKey.isPressed() && mc.player.getVelocity().getY() < 0.11) ((IVec3d) mc.player.getVelocity()).setY(0.11);
+            if (mc.options.keyJump.isDown() && mc.player.getDeltaMovement().y() < 0.11) ((IVec3d) mc.player.getDeltaMovement()).setY(0.11);
             return;
         }
 
         // Move up
-        if (mc.player.isTouchingWater() || mc.player.isInLava()) {
-            ((IVec3d) mc.player.getVelocity()).setY(0.11);
+        if (mc.player.isInWater() || mc.player.isInLava()) {
+            ((IVec3d) mc.player.getDeltaMovement()).setY(0.11);
             tickTimer = 0;
             return;
         }
 
-        BlockState blockBelowState = mc.world.getBlockState(mc.player.getBlockPos().down());
+        BlockState blockBelowState = mc.level.getBlockState(mc.player.blockPosition().below());
         boolean waterLogger = false;
         try {
-            waterLogger = blockBelowState.get(Properties.WATERLOGGED);
+            waterLogger = blockBelowState.getValue(BlockStateProperties.WATERLOGGED);
         } catch (Exception ignored) {}
 
 
         // Simulate jumping out of water
-        if (tickTimer == 0) ((IVec3d) mc.player.getVelocity()).setY(0.30);
-        else if (tickTimer == 1 && (blockBelowState == Blocks.WATER.getDefaultState() || blockBelowState == Blocks.LAVA.getDefaultState() || waterLogger))
-            ((IVec3d) mc.player.getVelocity()).setY(0);
+        if (tickTimer == 0) ((IVec3d) mc.player.getDeltaMovement()).setY(0.30);
+        else if (tickTimer == 1 && (blockBelowState == Blocks.WATER.defaultBlockState() || blockBelowState == Blocks.LAVA.defaultBlockState() || waterLogger))
+            ((IVec3d) mc.player.getDeltaMovement()).setY(0);
 
         tickTimer++;
     }
 
     @EventHandler
     private void onCanWalkOnFluid(CanWalkOnFluidEvent event) {
-        if (mc.player != null && mc.player.isInSwimmingPose()) return;
-        if ((event.fluidState.getFluid() == Fluids.WATER || event.fluidState.getFluid() == Fluids.FLOWING_WATER) && waterShouldBeSolid()) {
+        if (mc.player != null && mc.player.isVisuallySwimming()) return;
+        if ((event.fluidState.getType() == Fluids.WATER || event.fluidState.getType() == Fluids.FLOWING_WATER) && waterShouldBeSolid()) {
             event.walkOnFluid = true;
         }
-        else if ((event.fluidState.getFluid() == Fluids.LAVA || event.fluidState.getFluid() == Fluids.FLOWING_LAVA) && lavaShouldBeSolid()) {
+        else if ((event.fluidState.getType() == Fluids.LAVA || event.fluidState.getType() == Fluids.FLOWING_LAVA) && lavaShouldBeSolid()) {
             event.walkOnFluid = true;
         }
     }
@@ -240,27 +239,27 @@ public class Jesus extends Module {
     private void onFluidCollisionShape(CollisionShapeEvent event) {
         if (event.state.getFluidState().isEmpty()) return;
 
-        if ((event.state.getBlock() == Blocks.WATER | event.state.getFluidState().getFluid() == Fluids.WATER) && !mc.player.isTouchingWater() && waterShouldBeSolid() && event.pos.getY() <= mc.player.getY() - 1) {
-            event.shape = VoxelShapes.fullCube();
+        if ((event.state.getBlock() == Blocks.WATER | event.state.getFluidState().getType() == Fluids.WATER) && !mc.player.isInWater() && waterShouldBeSolid() && event.pos.getY() <= mc.player.getY() - 1) {
+            event.shape = Shapes.block();
         } else if (event.state.getBlock() == Blocks.LAVA && !mc.player.isInLava() && lavaShouldBeSolid() && (!lavaIsSafe() || event.pos.getY() <= mc.player.getY() - 1)) {
-            event.shape = VoxelShapes.fullCube();
+            event.shape = Shapes.block();
         }
     }
 
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
-        if (!(event.packet instanceof PlayerMoveC2SPacket packet)) return;
-        if (mc.player.isTouchingWater() && !waterShouldBeSolid()) return;
+        if (!(event.packet instanceof ServerboundMovePlayerPacket packet)) return;
+        if (mc.player.isInWater() && !waterShouldBeSolid()) return;
         if (mc.player.isInLava() && !lavaShouldBeSolid()) return;
 
         // Check if packet contains a position
-        if (!(packet instanceof PlayerMoveC2SPacket.PositionAndOnGround || packet instanceof PlayerMoveC2SPacket.Full)) return;
+        if (!(packet instanceof ServerboundMovePlayerPacket.Pos || packet instanceof ServerboundMovePlayerPacket.PosRot)) return;
 
         // Check inWater, fallDistance and if over liquid
-        if (mc.player.isTouchingWater() || mc.player.isInLava() || mc.player.fallDistance > 3f || !isOverLiquid()) return;
+        if (mc.player.isInWater() || mc.player.isInLava() || mc.player.fallDistance > 3f || !isOverLiquid()) return;
 
         // If not actually moving, cancel packet
-        if (mc.player.input.movementForward == 0 && mc.player.input.movementSideways == 0) {
+        if (mc.player.input.forwardImpulse == 0 && mc.player.input.leftImpulse == 0) {
             event.cancel();
             return;
         }
@@ -279,19 +278,19 @@ public class Jesus extends Module {
 
         // Create new packet
         Packet<?> newPacket;
-        if (packet instanceof PlayerMoveC2SPacket.PositionAndOnGround) {
-            newPacket = new PlayerMoveC2SPacket.PositionAndOnGround(x, y, z, true);
+        if (packet instanceof ServerboundMovePlayerPacket.Pos) {
+            newPacket = new ServerboundMovePlayerPacket.Pos(x, y, z, true);
         }
         else {
-            newPacket = new PlayerMoveC2SPacket.Full(x, y, z, packet.getYaw(0), packet.getPitch(0), true);
+            newPacket = new ServerboundMovePlayerPacket.PosRot(x, y, z, packet.getYRot(0), packet.getXRot(0), true);
         }
 
         // Send new packet
-        mc.getNetworkHandler().getConnection().send(newPacket);
+        mc.getConnection().getConnection().send(newPacket);
     }
 
     private boolean waterShouldBeSolid() {
-        if (EntityUtils.getGameMode(mc.player) == GameMode.SPECTATOR || mc.player.getAbilities().flying) return false;
+        if (EntityUtils.getGameMode(mc.player) == GameType.SPECTATOR || mc.player.getAbilities().flying) return false;
 
         if (mc.player.getVehicle() != null) {
             EntityType<?> vehicle = mc.player.getVehicle().getType();
@@ -302,18 +301,18 @@ public class Jesus extends Module {
 
         if (dipIfBurning.get() && mc.player.isOnFire()) return false;
 
-        if (dipOnSneakWater.get() && mc.options.sneakKey.isPressed()) return false;
+        if (dipOnSneakWater.get() && mc.options.keyShift.isDown()) return false;
         if (dipOnFallWater.get() && mc.player.fallDistance > dipFallHeightWater.get()) return false;
 
         return waterMode.get() == Mode.Solid;
     }
 
     private boolean lavaShouldBeSolid() {
-        if (EntityUtils.getGameMode(mc.player) == GameMode.SPECTATOR || mc.player.getAbilities().flying) return false;
+        if (EntityUtils.getGameMode(mc.player) == GameType.SPECTATOR || mc.player.getAbilities().flying) return false;
 
         if (!lavaIsSafe() && lavaMode.get() == Mode.Solid) return true;
 
-        if (dipOnSneakLava.get() && mc.options.sneakKey.isPressed()) return false;
+        if (dipOnSneakLava.get() && mc.options.keyShift.isDown()) return false;
         if (dipOnFallLava.get() && mc.player.fallDistance > dipFallHeightLava.get()) return false;
 
         return lavaMode.get() == Mode.Solid;
@@ -321,7 +320,7 @@ public class Jesus extends Module {
 
     private boolean lavaIsSafe() {
         if (!dipIfFireResistant.get()) return false;
-        return mc.player.hasStatusEffect(StatusEffects.FIRE_RESISTANCE) && (mc.player.getStatusEffect(StatusEffects.FIRE_RESISTANCE).getDuration() > (15 * 20 * mc.player.getAttributeValue(EntityAttributes.GENERIC_BURNING_TIME)));
+        return mc.player.hasEffect(MobEffects.FIRE_RESISTANCE) && (mc.player.getEffect(MobEffects.FIRE_RESISTANCE).getDuration() > (15 * 20 * mc.player.getAttributeValue(Attributes.BURNING_TIME)));
         // todo verify
     }
 
@@ -329,15 +328,15 @@ public class Jesus extends Module {
         boolean foundLiquid = false;
         boolean foundSolid = false;
 
-        List<Box> blockCollisions = Streams.stream(mc.world.getBlockCollisions(mc.player, mc.player.getBoundingBox().offset(0, -0.5, 0)))
-            .map(VoxelShape::getBoundingBox)
+        List<AABB> blockCollisions = Streams.stream(mc.level.getBlockCollisions(mc.player, mc.player.getBoundingBox().move(0, -0.5, 0)))
+            .map(VoxelShape::bounds)
             .collect(Collectors.toCollection(ArrayList::new));
 
-        for (Box bb : blockCollisions) {
-            blockPos.set(MathHelper.lerp(0.5D, bb.minX, bb.maxX), MathHelper.lerp(0.5D, bb.minY, bb.maxY), MathHelper.lerp(0.5D, bb.minZ, bb.maxZ));
-            BlockState blockState = mc.world.getBlockState(blockPos);
+        for (AABB bb : blockCollisions) {
+            blockPos.set(Mth.lerp(0.5D, bb.minX, bb.maxX), Mth.lerp(0.5D, bb.minY, bb.maxY), Mth.lerp(0.5D, bb.minZ, bb.maxZ));
+            BlockState blockState = mc.level.getBlockState(blockPos);
 
-            if ((blockState.getBlock() == Blocks.WATER | blockState.getFluidState().getFluid() == Fluids.WATER) || blockState.getBlock() == Blocks.LAVA)
+            if ((blockState.getBlock() == Blocks.WATER | blockState.getFluidState().getType() == Fluids.WATER) || blockState.getBlock() == Blocks.LAVA)
                 foundLiquid = true;
             else if (!blockState.isAir()) foundSolid = true;
         }

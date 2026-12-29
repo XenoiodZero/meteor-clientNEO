@@ -14,23 +14,23 @@ import meteordevelopment.meteorclient.systems.modules.misc.InventoryTweaks;
 import meteordevelopment.meteorclient.systems.modules.player.BreakDelay;
 import meteordevelopment.meteorclient.systems.modules.player.SpeedMine;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayerInteractionManager;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.screen.PlayerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.BlockView;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -43,53 +43,53 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
-@Mixin(ClientPlayerInteractionManager.class)
+@Mixin(MultiPlayerGameMode.class)
 public abstract class ClientPlayerInteractionManagerMixin implements IClientPlayerInteractionManager {
-    @Shadow private int blockBreakingCooldown;
+    @Shadow private int destroyDelay;
 
-    @Shadow protected abstract void syncSelectedSlot();
+    @Shadow protected abstract void ensureHasSentCarriedItem();
 
     @Shadow
-    public abstract void clickSlot(int syncId, int slotId, int button, SlotActionType actionType, PlayerEntity player);
+    public abstract void handleInventoryMouseClick(int syncId, int slotId, int button, ClickType actionType, Player player);
 
     @Shadow
     @Final
-    private ClientPlayNetworkHandler networkHandler;
+    private ClientPacketListener connection;
 
     @Shadow
-    public abstract boolean breakBlock(BlockPos pos);
+    public abstract boolean destroyBlock(BlockPos pos);
 
-    @Inject(method = "clickSlot", at = @At("HEAD"), cancellable = true)
-    private void onClickSlot(int syncId, int slotId, int button, SlotActionType actionType, PlayerEntity player, CallbackInfo info) {
-        if (actionType == SlotActionType.THROW && slotId >= 0 && slotId < player.currentScreenHandler.slots.size()) {
-            if (MeteorClient.EVENT_BUS.post(DropItemsEvent.get(player.currentScreenHandler.slots.get(slotId).getStack())).isCancelled()) info.cancel();
+    @Inject(method = "handleInventoryMouseClick", at = @At("HEAD"), cancellable = true)
+    private void onClickSlot(int syncId, int slotId, int button, ClickType actionType, Player player, CallbackInfo info) {
+        if (actionType == ClickType.THROW && slotId >= 0 && slotId < player.containerMenu.slots.size()) {
+            if (MeteorClient.EVENT_BUS.post(DropItemsEvent.get(player.containerMenu.slots.get(slotId).getItem())).isCancelled()) info.cancel();
         }
         else if (slotId == -999) {
             // Clicking outside of inventory
-            if (MeteorClient.EVENT_BUS.post(DropItemsEvent.get(player.currentScreenHandler.getCursorStack())).isCancelled()) info.cancel();
+            if (MeteorClient.EVENT_BUS.post(DropItemsEvent.get(player.containerMenu.getCarried())).isCancelled()) info.cancel();
         }
     }
 
-    @Inject(method = "clickSlot", at = @At("HEAD"), cancellable = true)
-    public void onClickArmorSlot(int syncId, int slotId, int button, SlotActionType actionType, PlayerEntity player, CallbackInfo ci) {
+    @Inject(method = "handleInventoryMouseClick", at = @At("HEAD"), cancellable = true)
+    public void onClickArmorSlot(int syncId, int slotId, int button, ClickType actionType, Player player, CallbackInfo ci) {
         if (!Modules.get().get(InventoryTweaks.class).armorStorage()) return;
 
-        ScreenHandler screenHandler = player.currentScreenHandler;
+        AbstractContainerMenu screenHandler = player.containerMenu;
 
-        if (screenHandler instanceof PlayerScreenHandler) {
+        if (screenHandler instanceof InventoryMenu) {
             if (slotId >= 5 && slotId <= 8) {
                 int armorSlot = (8 - slotId) + 36;
-                if (actionType == SlotActionType.PICKUP && !screenHandler.getCursorStack().isEmpty()) {
-                    clickSlot(syncId, 17, armorSlot, SlotActionType.SWAP, player); //armor slot <-> inv slot
-                    clickSlot(syncId, 17, button, SlotActionType.PICKUP, player); //inv slot <-> cursor slot
-                    clickSlot(syncId, 17, armorSlot, SlotActionType.SWAP, player); //armor slot <-> inv slot
+                if (actionType == ClickType.PICKUP && !screenHandler.getCarried().isEmpty()) {
+                    handleInventoryMouseClick(syncId, 17, armorSlot, ClickType.SWAP, player); //armor slot <-> inv slot
+                    handleInventoryMouseClick(syncId, 17, button, ClickType.PICKUP, player); //inv slot <-> cursor slot
+                    handleInventoryMouseClick(syncId, 17, armorSlot, ClickType.SWAP, player); //armor slot <-> inv slot
                     ci.cancel();
-                } else if (actionType == SlotActionType.SWAP) {
+                } else if (actionType == ClickType.SWAP) {
                     if (button >= 10) {
-                        clickSlot(syncId, 45, armorSlot, SlotActionType.SWAP, player);
+                        handleInventoryMouseClick(syncId, 45, armorSlot, ClickType.SWAP, player);
                         ci.cancel();
                     } else {
-                        clickSlot(syncId, 36 + button, armorSlot, SlotActionType.SWAP, player); //invert swap
+                        handleInventoryMouseClick(syncId, 36 + button, armorSlot, ClickType.SWAP, player); //invert swap
                         ci.cancel();
                     }
                 }
@@ -97,91 +97,91 @@ public abstract class ClientPlayerInteractionManagerMixin implements IClientPlay
         }
     }
 
-    @Inject(method = "attackBlock", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "startDestroyBlock", at = @At("HEAD"), cancellable = true)
     private void onAttackBlock(BlockPos blockPos, Direction direction, CallbackInfoReturnable<Boolean> info) {
         if (MeteorClient.EVENT_BUS.post(StartBreakingBlockEvent.get(blockPos, direction)).isCancelled()) info.cancel();
         else {
             SpeedMine sm = Modules.get().get(SpeedMine.class);
-            BlockState state = mc.world.getBlockState(blockPos);
+            BlockState state = mc.level.getBlockState(blockPos);
 
             if (!sm.instamine() || !sm.filter(state.getBlock())) return;
 
-            if (state.calcBlockBreakingDelta(mc.player, mc.world, blockPos) > 0.5f) {
-                breakBlock(blockPos);
-                networkHandler.sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, blockPos, direction));
-                networkHandler.sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, blockPos, direction));
+            if (state.getDestroyProgress(mc.player, mc.level, blockPos) > 0.5f) {
+                destroyBlock(blockPos);
+                this.connection.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, blockPos, direction));
+                this.connection.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, blockPos, direction));
                 info.setReturnValue(true);
             }
         }
     }
 
-    @Inject(method = "interactBlock", at = @At("HEAD"), cancellable = true)
-    public void interactBlock(ClientPlayerEntity player, Hand hand, BlockHitResult hitResult, CallbackInfoReturnable<ActionResult> cir) {
-        if (MeteorClient.EVENT_BUS.post(InteractBlockEvent.get(player.getMainHandStack().isEmpty() ? Hand.OFF_HAND : hand, hitResult)).isCancelled()) cir.setReturnValue(ActionResult.FAIL);
+    @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
+    public void interactBlock(LocalPlayer player, InteractionHand hand, BlockHitResult hitResult, CallbackInfoReturnable<InteractionResult> cir) {
+        if (MeteorClient.EVENT_BUS.post(InteractBlockEvent.get(player.getMainHandItem().isEmpty() ? InteractionHand.OFF_HAND : hand, hitResult)).isCancelled()) cir.setReturnValue(InteractionResult.FAIL);
     }
 
-    @Inject(method = "attackEntity", at = @At("HEAD"), cancellable = true)
-    private void onAttackEntity(PlayerEntity player, Entity target, CallbackInfo info) {
+    @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
+    private void onAttackEntity(Player player, Entity target, CallbackInfo info) {
         if (MeteorClient.EVENT_BUS.post(AttackEntityEvent.get(target)).isCancelled()) info.cancel();
     }
 
-    @Inject(method = "interactEntity", at = @At("HEAD"), cancellable = true)
-    private void onInteractEntity(PlayerEntity player, Entity entity, Hand hand, CallbackInfoReturnable<ActionResult> info) {
-        if (MeteorClient.EVENT_BUS.post(InteractEntityEvent.get(entity, hand)).isCancelled()) info.setReturnValue(ActionResult.FAIL);
+    @Inject(method = "interact", at = @At("HEAD"), cancellable = true)
+    private void onInteractEntity(Player player, Entity entity, InteractionHand hand, CallbackInfoReturnable<InteractionResult> info) {
+        if (MeteorClient.EVENT_BUS.post(InteractEntityEvent.get(entity, hand)).isCancelled()) info.setReturnValue(InteractionResult.FAIL);
     }
 
-    @Inject(method = "dropCreativeStack", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "handleCreativeModeItemDrop", at = @At("HEAD"), cancellable = true)
     private void onDropCreativeStack(ItemStack stack, CallbackInfo info) {
         if (MeteorClient.EVENT_BUS.post(DropItemsEvent.get(stack)).isCancelled()) info.cancel();
     }
 
-    @Redirect(method = "updateBlockBreakingProgress", at = @At(value = "FIELD", target = "Lnet/minecraft/client/network/ClientPlayerInteractionManager;blockBreakingCooldown:I", opcode = Opcodes.PUTFIELD, ordinal = 1))
-    private void creativeBreakDelayChange(ClientPlayerInteractionManager interactionManager, int value) {
+    @Redirect(method = "continueDestroyBlock", at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;destroyDelay:I", opcode = Opcodes.PUTFIELD, ordinal = 1))
+    private void creativeBreakDelayChange(MultiPlayerGameMode interactionManager, int value) {
         BlockBreakingCooldownEvent event = MeteorClient.EVENT_BUS.post(BlockBreakingCooldownEvent.get(value));
-        blockBreakingCooldown = event.cooldown;
+        this.destroyDelay = event.cooldown;
     }
 
-    @Redirect(method = "updateBlockBreakingProgress", at = @At(value = "FIELD", target = "Lnet/minecraft/client/network/ClientPlayerInteractionManager;blockBreakingCooldown:I", opcode = Opcodes.PUTFIELD, ordinal = 2))
-    private void survivalBreakDelayChange(ClientPlayerInteractionManager interactionManager, int value) {
+    @Redirect(method = "continueDestroyBlock", at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;destroyDelay:I", opcode = Opcodes.PUTFIELD, ordinal = 2))
+    private void survivalBreakDelayChange(MultiPlayerGameMode interactionManager, int value) {
         BlockBreakingCooldownEvent event = MeteorClient.EVENT_BUS.post(BlockBreakingCooldownEvent.get(value));
-        blockBreakingCooldown = event.cooldown;
+        this.destroyDelay = event.cooldown;
     }
 
-    @Redirect(method = "attackBlock", at = @At(value = "FIELD", target = "Lnet/minecraft/client/network/ClientPlayerInteractionManager;blockBreakingCooldown:I", opcode = Opcodes.PUTFIELD))
-    private void creativeBreakDelayChange2(ClientPlayerInteractionManager interactionManager, int value) {
+    @Redirect(method = "startDestroyBlock", at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;destroyDelay:I", opcode = Opcodes.PUTFIELD))
+    private void creativeBreakDelayChange2(MultiPlayerGameMode interactionManager, int value) {
         BlockBreakingCooldownEvent event = MeteorClient.EVENT_BUS.post(BlockBreakingCooldownEvent.get(value));
-        blockBreakingCooldown = event.cooldown;
+        this.destroyDelay = event.cooldown;
     }
 
-    @Redirect(method = "method_41930", at = @At(value = "INVOKE", target = "Lnet/minecraft/block/BlockState;calcBlockBreakingDelta(Lnet/minecraft/entity/player/PlayerEntity;Lnet/minecraft/world/BlockView;Lnet/minecraft/util/math/BlockPos;)F"))
-    private float deltaChange(BlockState blockState, PlayerEntity player, BlockView world, BlockPos pos) {
-        float delta = blockState.calcBlockBreakingDelta(player, world, pos);
+    @Redirect(method = "lambda$startDestroyBlock$1", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getDestroyProgress(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F"))
+    private float deltaChange(BlockState blockState, Player player, BlockGetter world, BlockPos pos) {
+        float delta = blockState.getDestroyProgress(player, world, pos);
         if (Modules.get().get(BreakDelay.class).preventInstaBreak() && delta >= 1) {
-            BlockBreakingCooldownEvent event = MeteorClient.EVENT_BUS.post(BlockBreakingCooldownEvent.get(blockBreakingCooldown));
-            blockBreakingCooldown = event.cooldown;
+            BlockBreakingCooldownEvent event = MeteorClient.EVENT_BUS.post(BlockBreakingCooldownEvent.get(this.destroyDelay));
+            this.destroyDelay = event.cooldown;
             return 0;
         }
         return delta;
     }
 
-    @Inject(method = "breakBlock", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "destroyBlock", at = @At("HEAD"), cancellable = true)
     private void onBreakBlock(BlockPos blockPos, CallbackInfoReturnable<Boolean> info) {
         if (MeteorClient.EVENT_BUS.post(BreakBlockEvent.get(blockPos)).isCancelled()) info.setReturnValue(false);
     }
 
-    @Inject(method = "interactItem", at = @At("HEAD"), cancellable = true)
-    private void onInteractItem(PlayerEntity player, Hand hand, CallbackInfoReturnable<ActionResult> info) {
+    @Inject(method = "useItem", at = @At("HEAD"), cancellable = true)
+    private void onInteractItem(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> info) {
         InteractItemEvent event = MeteorClient.EVENT_BUS.post(InteractItemEvent.get(hand));
         if (event.toReturn != null) info.setReturnValue(event.toReturn);
     }
 
-    @Inject(method = "cancelBlockBreaking", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "stopDestroyBlock", at = @At("HEAD"), cancellable = true)
     private void onCancelBlockBreaking(CallbackInfo info) {
         if (BlockUtils.breaking) info.cancel();
     }
 
     @Override
     public void meteor$syncSelected() {
-        syncSelectedSlot();
+        ensureHasSentCarriedItem();
     }
 }

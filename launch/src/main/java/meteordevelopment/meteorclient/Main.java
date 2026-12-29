@@ -20,7 +20,7 @@ public class Main {
 
         int option = JOptionPane.showOptionDialog(
                 null,
-                "To install Meteor Client you need to put it in your mods folder and run Fabric for latest Minecraft version.",
+                "To install Meteor Client you need to put it in your mods folder and run NeoForge (21.1.2xx) for Minecraft 1.21.1.",
                 "Meteor Client",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.ERROR_MESSAGE,

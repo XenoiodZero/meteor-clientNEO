@@ -15,10 +15,9 @@ import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.other.Snapper;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -26,6 +25,8 @@ import java.util.Iterator;
 import java.util.List;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
+
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
     private static final Color SPLIT_LINES_COLOR = new Color(255, 255, 255, 75);
@@ -66,7 +67,7 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        double s = mc.getWindow().getScaleFactor();
+        double s = mc.getWindow().getGuiScale();
 
         mouseX *= s;
         mouseY *= s;
@@ -95,7 +96,7 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
-        double s = mc.getWindow().getScaleFactor();
+        double s = mc.getWindow().getGuiScale();
 
         mouseX *= s;
         mouseY *= s;
@@ -113,7 +114,7 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        double s = mc.getWindow().getScaleFactor();
+        double s = mc.getWindow().getGuiScale();
 
         mouseX *= s;
         mouseY *= s;
@@ -260,10 +261,10 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         if (!Utils.canUpdate()) renderBackground(context, mouseX, mouseY, delta);
 
-        double s = mc.getWindow().getScaleFactor();
+        double s = mc.getWindow().getGuiScale();
 
         mouseX *= s;
         mouseY *= s;
@@ -276,13 +277,13 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
 
         Renderer2D.COLOR.begin();
         onRender(mouseX, mouseY);
-        Renderer2D.COLOR.render(new MatrixStack());
+        Renderer2D.COLOR.render(new PoseStack());
 
         Utils.scaledProjection();
         runAfterRenderTasks();
     }
 
-    public static void renderElements(DrawContext drawContext) {
+    public static void renderElements(GuiGraphics drawContext) {
         Hud hud = Hud.get();
         boolean inactiveOnly = Utils.canUpdate() && hud.active;
 
@@ -303,7 +304,7 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
     private void renderSplitLines(boolean increment, double delta) {
         if (increment) splitLinesAnimation += delta * 6;
         else splitLinesAnimation -= delta * 6;
-        splitLinesAnimation = MathHelper.clamp(splitLinesAnimation, 0, 1);
+        splitLinesAnimation = Mth.clamp(splitLinesAnimation, 0, 1);
 
         Renderer2D renderer = Renderer2D.COLOR;
         renderer.begin();
@@ -324,7 +325,7 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
 
         SPLIT_LINES_COLOR.a = prevA;
 
-        renderer.render(new MatrixStack());
+        renderer.render(new PoseStack());
     }
 
     private void renderSplitLine(Renderer2D renderer, double x, double y, double destX, double destY) {
@@ -344,7 +345,7 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
     }
 
     public static boolean isOpen() {
-        Screen s = mc.currentScreen;
+        Screen s = mc.screen;
         return s instanceof HudEditorScreen || s instanceof AddHudElementScreen || s instanceof HudElementPresetsScreen || s instanceof HudElementScreen || s instanceof HudTab.HudScreen;
     }
 
@@ -413,8 +414,8 @@ public class HudEditorScreen extends WidgetScreen implements Snapper.Container {
             int prevY = y;
 
             int border = Hud.get().border.get();
-            x = MathHelper.clamp(x + deltaX, border, Utils.getWindowWidth() - width - border);
-            y = MathHelper.clamp(y + deltaY, border, Utils.getWindowHeight() - height - border);
+            x = Mth.clamp(x + deltaX, border, Utils.getWindowWidth() - width - border);
+            y = Mth.clamp(y + deltaY, border, Utils.getWindowHeight() - height - border);
 
             for (HudElement element : selection) element.move(x - prevX, y - prevY);
         }

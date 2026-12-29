@@ -6,13 +6,13 @@
 package meteordevelopment.meteorclient.utils.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.resource.ResourceManager;
 import org.lwjgl.BufferUtils;
 
 import java.io.IOException;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 import static org.lwjgl.opengl.GL30C.*;
 
@@ -40,7 +40,7 @@ public class ByteTexture extends AbstractTexture {
     }
 
     private void upload(int width, int height, ByteBuffer buffer, Format format, Filter filterMin, Filter filterMag) {
-        bindTexture();
+        bind();
 
         glPixelStorei(GL_UNPACK_SWAP_BYTES, GL_FALSE);
         glPixelStorei(GL_UNPACK_LSB_FIRST, GL_FALSE);

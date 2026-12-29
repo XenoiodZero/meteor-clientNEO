@@ -12,15 +12,15 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class ClickTP extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -40,25 +40,25 @@ public class ClickTP extends Module {
     private void onTick(TickEvent.Post event) {
         if (mc.player.isUsingItem()) return;
 
-        if (mc.options.useKey.isPressed()) {
-            HitResult hitResult = mc.player.raycast(maxDistance.get(), 1f / 20f, false);
+        if (mc.options.keyUse.isDown()) {
+            HitResult hitResult = mc.player.pick(maxDistance.get(), 1f / 20f, false);
 
-            if (hitResult.getType() == HitResult.Type.ENTITY && mc.player.interact(((EntityHitResult) hitResult).getEntity(), Hand.MAIN_HAND) != ActionResult.PASS) return;
+            if (hitResult.getType() == HitResult.Type.ENTITY && mc.player.interactOn(((EntityHitResult) hitResult).getEntity(), InteractionHand.MAIN_HAND) != InteractionResult.PASS) return;
 
             if (hitResult.getType() == HitResult.Type.BLOCK) {
                 BlockPos pos = ((BlockHitResult) hitResult).getBlockPos();
-                Direction side = ((BlockHitResult) hitResult).getSide();
+                Direction side = ((BlockHitResult) hitResult).getDirection();
 
-                if (mc.world.getBlockState(pos).onUse(mc.world, mc.player, (BlockHitResult) hitResult) != ActionResult.PASS) return;
+                if (mc.level.getBlockState(pos).useWithoutItem(mc.level, mc.player, (BlockHitResult) hitResult) != InteractionResult.PASS) return;
 
-                BlockState state = mc.world.getBlockState(pos);
+                BlockState state = mc.level.getBlockState(pos);
 
-                VoxelShape shape = state.getCollisionShape(mc.world, pos);
-                if (shape.isEmpty()) shape = state.getOutlineShape(mc.world, pos);
+                VoxelShape shape = state.getCollisionShape(mc.level, pos);
+                if (shape.isEmpty()) shape = state.getShape(mc.level, pos);
 
-                double height = shape.isEmpty() ? 1 : shape.getMax(Direction.Axis.Y);
+                double height = shape.isEmpty() ? 1 : shape.max(Direction.Axis.Y);
 
-                mc.player.setPosition(pos.getX() + 0.5 + side.getOffsetX(), pos.getY() + height, pos.getZ() + 0.5 + side.getOffsetZ());
+                mc.player.setPos(pos.getX() + 0.5 + side.getStepX(), pos.getY() + height, pos.getZ() + 0.5 + side.getStepZ());
             }
         }
     }

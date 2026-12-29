@@ -5,19 +5,18 @@
 
 package meteordevelopment.meteorclient.mixin;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import net.minecraft.client.gl.Framebuffer;
-
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.entity.player.BlockBreakingInfo;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.server.level.BlockDestructionProgress;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public interface WorldRendererAccessor {
-    @Accessor
-    void setEntityOutlinesFramebuffer(Framebuffer framebuffer);
+    @Accessor("entityTarget")
+    void setEntityOutlinesFramebuffer(RenderTarget framebuffer);
 
-    @Accessor("blockBreakingInfos")
-    Int2ObjectMap<BlockBreakingInfo> getBlockBreakingInfos();
+    @Accessor("destroyingBlocks")
+    Int2ObjectMap<BlockDestructionProgress> getBlockBreakingInfos();
 }

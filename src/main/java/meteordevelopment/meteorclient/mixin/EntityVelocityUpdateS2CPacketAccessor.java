@@ -5,23 +5,23 @@
 
 package meteordevelopment.meteorclient.mixin;
 
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(EntityVelocityUpdateS2CPacket.class)
+@Mixin(ClientboundSetEntityMotionPacket.class)
 public interface EntityVelocityUpdateS2CPacketAccessor {
     @Mutable
-    @Accessor("velocityX")
+    @Accessor("xa")
     void setX(int velocityX);
 
     @Mutable
-    @Accessor("velocityY")
+    @Accessor("ya")
     void setY(int velocityY);
 
     @Mutable
-    @Accessor("velocityZ")
+    @Accessor("za")
     void setZ(int velocityZ);
 }
 

@@ -22,16 +22,15 @@ import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -134,7 +133,7 @@ public class PacketMine extends Module {
         for (MyBlock block : blocks) blockPool.free(block);
         blocks.clear();
         if (shouldUpdateSlot) {
-            mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(mc.player.getInventory().selectedSlot));
+            mc.player.connection.send(new ServerboundSetCarriedItemPacket(mc.player.getInventory().selected));
             shouldUpdateSlot = false;
         }
     }
@@ -165,7 +164,7 @@ public class PacketMine extends Module {
         blocks.removeIf(MyBlock::shouldRemove);
 
         if (shouldUpdateSlot) {
-            mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(mc.player.getInventory().selectedSlot));
+            mc.player.connection.send(new ServerboundSetCarriedItemPacket(mc.player.getInventory().selected));
             shouldUpdateSlot = false;
         }
 
@@ -175,8 +174,8 @@ public class PacketMine extends Module {
             for (MyBlock block : blocks) {
                 if (block.isReady()) {
                     FindItemResult slot = InvUtils.findFastestTool(block.blockState);
-                    if (!slot.found() || mc.player.getInventory().selectedSlot == slot.slot()) continue;
-                    mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(slot.slot()));
+                    if (!slot.found() || mc.player.getInventory().selected == slot.slot()) continue;
+                    mc.player.connection.send(new ServerboundSetCarriedItemPacket(slot.slot()));
                     swapped = true;
                     shouldUpdateSlot = true;
                     break;
@@ -210,7 +209,7 @@ public class PacketMine extends Module {
         public MyBlock set(StartBreakingBlockEvent event) {
             this.blockPos = event.blockPos;
             this.direction = event.direction;
-            this.blockState = mc.world.getBlockState(blockPos);
+            this.blockState = mc.level.getBlockState(blockPos);
             this.block = blockState.getBlock();
             this.timer = delay.get();
             this.mining = false;
@@ -220,11 +219,11 @@ public class PacketMine extends Module {
         }
 
         public boolean shouldRemove() {
-            boolean remove = mc.world.getBlockState(blockPos).getBlock() != block || Utils.distance(mc.player.getX() - 0.5, mc.player.getY() + mc.player.getEyeHeight(mc.player.getPose()), mc.player.getZ() - 0.5, blockPos.getX() + direction.getOffsetX(), blockPos.getY() + direction.getOffsetY(), blockPos.getZ() + direction.getOffsetZ()) > mc.player.getBlockInteractionRange();
+            boolean remove = mc.level.getBlockState(blockPos).getBlock() != block || Utils.distance(mc.player.getX() - 0.5, mc.player.getY() + mc.player.getEyeHeight(mc.player.getPose()), mc.player.getZ() - 0.5, blockPos.getX() + direction.getStepX(), blockPos.getY() + direction.getStepY(), blockPos.getZ() + direction.getStepZ()) > mc.player.blockInteractionRange();
 
             if (remove) {
-                mc.getNetworkHandler().sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, blockPos, direction));
-                mc.getNetworkHandler().sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
+                mc.getConnection().send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, blockPos, direction));
+                mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             }
 
             return remove;
@@ -242,7 +241,7 @@ public class PacketMine extends Module {
             int bestSlot = -1;
 
             for (int i = 0; i < 9; i++) {
-                double score = mc.player.getInventory().getStack(i).getMiningSpeedMultiplier(blockState);
+                double score = mc.player.getInventory().getItem(i).getDestroySpeed(blockState);
 
                 if (score > bestScore) {
                     bestScore = score;
@@ -250,14 +249,14 @@ public class PacketMine extends Module {
                 }
             }
 
-            progress += BlockUtils.getBreakDelta(bestSlot != -1 ? bestSlot : mc.player.getInventory().selectedSlot, blockState);
+            progress += BlockUtils.getBreakDelta(bestSlot != -1 ? bestSlot : mc.player.getInventory().selected, blockState);
         }
 
         private void sendMinePackets() {
             if (timer <= 0) {
                 if (!mining) {
-                    mc.getNetworkHandler().sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, blockPos, direction));
-                    mc.getNetworkHandler().sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, blockPos, direction));
+                    mc.getConnection().send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, blockPos, direction));
+                    mc.getConnection().send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, blockPos, direction));
 
                     mining = true;
                 }
@@ -268,7 +267,7 @@ public class PacketMine extends Module {
         }
 
         public void render(Render3DEvent event) {
-            VoxelShape shape = mc.world.getBlockState(blockPos).getOutlineShape(mc.world, blockPos);
+            VoxelShape shape = mc.level.getBlockState(blockPos).getShape(mc.level, blockPos);
 
             double x1 = blockPos.getX();
             double y1 = blockPos.getY();
@@ -278,12 +277,12 @@ public class PacketMine extends Module {
             double z2 = blockPos.getZ() + 1;
 
             if (!shape.isEmpty()) {
-                x1 = blockPos.getX() + shape.getMin(Direction.Axis.X);
-                y1 = blockPos.getY() + shape.getMin(Direction.Axis.Y);
-                z1 = blockPos.getZ() + shape.getMin(Direction.Axis.Z);
-                x2 = blockPos.getX() + shape.getMax(Direction.Axis.X);
-                y2 = blockPos.getY() + shape.getMax(Direction.Axis.Y);
-                z2 = blockPos.getZ() + shape.getMax(Direction.Axis.Z);
+                x1 = blockPos.getX() + shape.min(Direction.Axis.X);
+                y1 = blockPos.getY() + shape.min(Direction.Axis.Y);
+                z1 = blockPos.getZ() + shape.min(Direction.Axis.Z);
+                x2 = blockPos.getX() + shape.max(Direction.Axis.X);
+                y2 = blockPos.getY() + shape.max(Direction.Axis.Y);
+                z2 = blockPos.getZ() + shape.max(Direction.Axis.Z);
             }
 
             if (isReady()) {

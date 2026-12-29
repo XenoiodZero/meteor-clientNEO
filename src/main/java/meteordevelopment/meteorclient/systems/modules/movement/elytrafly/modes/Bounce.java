@@ -13,15 +13,15 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.systems.modules.movement.elytrafly.ElytraFlightMode;
 import meteordevelopment.meteorclient.systems.modules.movement.elytrafly.ElytraFlightModes;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.ElytraItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ElytraItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public class Bounce extends ElytraFlightMode {
 
@@ -38,22 +38,22 @@ public class Bounce extends ElytraFlightMode {
     public void onTick() {
         super.onTick();
 
-        if (mc.options.jumpKey.isPressed() && !mc.player.isFallFlying()) mc.getNetworkHandler().sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+        if (mc.options.keyJump.isDown() && !mc.player.isFallFlying()) mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
 
         // Make sure all the conditions are met (player has an elytra, isn't in water, etc)
         if (checkConditions(mc.player)) {
 
             if (!rubberbanded) {
-                if (prevFov != 0 && !elytraFly.sprint.get()) mc.options.getFovEffectScale().setValue(0.0); // This stops the FOV effects from constantly going on and off.
-                if (elytraFly.autoJump.get()) setPressed(mc.options.jumpKey, true);
-                setPressed(mc.options.forwardKey, true);
-                mc.player.setYaw(getYawDirection());
-                mc.player.setPitch(elytraFly.pitch.get().floatValue());
+                if (prevFov != 0 && !elytraFly.sprint.get()) mc.options.fovEffectScale().set(0.0); // This stops the FOV effects from constantly going on and off.
+                if (elytraFly.autoJump.get()) setPressed(mc.options.keyJump, true);
+                setPressed(mc.options.keyUp, true);
+                mc.player.setYRot(getYawDirection());
+                mc.player.setXRot(elytraFly.pitch.get().floatValue());
             }
 
             if (!elytraFly.sprint.get()) {
                 // Sprinting all the time (when not on ground) makes it rubberband on certain anticheats.
-                if (mc.player.isFallFlying()) mc.player.setSprinting(mc.player.isOnGround());
+                if (mc.player.isFallFlying()) mc.player.setSprinting(mc.player.onGround());
                 else mc.player.setSprinting(true);
             }
 
@@ -62,7 +62,7 @@ public class Bounce extends ElytraFlightMode {
                 if (tickDelay > 0) {
                     tickDelay--;
                 } else {
-                    mc.getNetworkHandler().sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+                    mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
                     rubberbanded = false;
                     tickDelay = elytraFly.restartDelay.get();
                 }
@@ -78,13 +78,13 @@ public class Bounce extends ElytraFlightMode {
     }
 
     private void unpress() {
-        setPressed(mc.options.forwardKey, false);
-        if (elytraFly.autoJump.get()) setPressed(mc.options.jumpKey, false);
+        setPressed(mc.options.keyUp, false);
+        if (elytraFly.autoJump.get()) setPressed(mc.options.keyJump, false);
     }
 
     @Override
     public void onPacketReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof PlayerPositionLookS2CPacket) {
+        if (event.packet instanceof ClientboundPlayerPositionPacket) {
             rubberbanded = true;
             mc.player.stopFallFlying();
         }
@@ -92,33 +92,33 @@ public class Bounce extends ElytraFlightMode {
 
     @Override
     public void onPacketSend(PacketEvent.Send event) {
-        if (event.packet instanceof ClientCommandC2SPacket && ((ClientCommandC2SPacket) event.packet).getMode().equals(ClientCommandC2SPacket.Mode.START_FALL_FLYING) && !elytraFly.sprint.get()) {
+        if (event.packet instanceof ServerboundPlayerCommandPacket && ((ServerboundPlayerCommandPacket) event.packet).getAction().equals(ServerboundPlayerCommandPacket.Action.START_FALL_FLYING) && !elytraFly.sprint.get()) {
             mc.player.setSprinting(true);
         }
     }
 
 
-    private void setPressed(KeyBinding key, boolean pressed) {
-        key.setPressed(pressed);
+    private void setPressed(KeyMapping key, boolean pressed) {
+        key.setDown(pressed);
         Input.setKeyState(key, pressed);
     }
 
-    public static boolean recastElytra(ClientPlayerEntity player) {
+    public static boolean recastElytra(LocalPlayer player) {
         if (checkConditions(player) && ignoreGround(player)) {
-            player.networkHandler.sendPacket(new ClientCommandC2SPacket(player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+            player.connection.send(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
             return true;
         } else return false;
     }
 
-    public static boolean checkConditions(ClientPlayerEntity player) {
-        ItemStack itemStack = player.getEquippedStack(EquipmentSlot.CHEST);
-        return (!player.getAbilities().flying && !player.hasVehicle() && !player.isClimbing() && itemStack.isOf(Items.ELYTRA) && ElytraItem.isUsable(itemStack));
+    public static boolean checkConditions(LocalPlayer player) {
+        ItemStack itemStack = player.getItemBySlot(EquipmentSlot.CHEST);
+        return (!player.getAbilities().flying && !player.isPassenger() && !player.onClimbable() && itemStack.is(Items.ELYTRA) && ElytraItem.isFlyEnabled(itemStack));
     }
 
-    private static boolean ignoreGround(ClientPlayerEntity player) {
-        if (!player.isTouchingWater() && !player.hasStatusEffect(StatusEffects.LEVITATION)) {
-            ItemStack itemStack = player.getEquippedStack(EquipmentSlot.CHEST);
-            if (itemStack.isOf(Items.ELYTRA) && ElytraItem.isUsable(itemStack)) {
+    private static boolean ignoreGround(LocalPlayer player) {
+        if (!player.isInWater() && !player.hasEffect(MobEffects.LEVITATION)) {
+            ItemStack itemStack = player.getItemBySlot(EquipmentSlot.CHEST);
+            if (itemStack.is(Items.ELYTRA) && ElytraItem.isFlyEnabled(itemStack)) {
                 player.startFallFlying();
                 return true;
             } else return false;
@@ -127,8 +127,8 @@ public class Bounce extends ElytraFlightMode {
 
     private float getYawDirection() {
         return switch (elytraFly.yawLockMode.get()) {
-            case None -> mc.player.getYaw();
-            case Smart -> Math.round((mc.player.getYaw() + 1f) / 45f) * 45f;
+            case None -> mc.player.getYRot();
+            case Smart -> Math.round((mc.player.getYRot() + 1f) / 45f) * 45f;
             case Simple -> elytraFly.yaw.get().floatValue();
         };
 
@@ -136,13 +136,13 @@ public class Bounce extends ElytraFlightMode {
 
     @Override
     public void onActivate() {
-        prevFov = mc.options.getFovEffectScale().getValue();
+        prevFov = mc.options.fovEffectScale().get();
     }
 
     @Override
     public void onDeactivate() {
         unpress();
         rubberbanded = false;
-        if (prevFov != 0 && !elytraFly.sprint.get()) mc.options.getFovEffectScale().setValue(prevFov);
+        if (prevFov != 0 && !elytraFly.sprint.get()) mc.options.fovEffectScale().set(prevFov);
     }
 }

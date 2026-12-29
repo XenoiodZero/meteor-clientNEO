@@ -81,6 +81,6 @@ public class ProxiesImportScreen extends WindowScreen {
         }
         add(theme.horizontalSeparator()).expandX();
         WButton btnBack = add(theme.button("Back")).expandX().widget();
-        btnBack.action = this::close;
+        btnBack.action = this::onClose;
     }
 }

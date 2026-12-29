@@ -9,21 +9,21 @@ import meteordevelopment.meteorclient.mixininterface.ICapabilityTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(targets = "com.mojang.blaze3d.platform.GlStateManager$CapabilityTracker")
+@Mixin(targets = "com.mojang.blaze3d.platform.GlStateManager$BooleanState")
 public abstract class CapabilityTrackerMixin implements ICapabilityTracker {
     @Shadow
-    private boolean state;
+    private boolean enabled;
 
     @Shadow
-    public abstract void setState(boolean state);
+    public abstract void setEnabled(boolean state);
 
     @Override
     public boolean get() {
-        return state;
+        return this.enabled;
     }
 
     @Override
     public void set(boolean state) {
-        setState(state);
+        setEnabled(state);
     }
 }

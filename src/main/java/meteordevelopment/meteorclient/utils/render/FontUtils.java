@@ -9,7 +9,7 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.renderer.Fonts;
 import meteordevelopment.meteorclient.renderer.text.*;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.stb.STBTTFontinfo;
 import org.lwjgl.stb.STBTruetype;
@@ -80,7 +80,7 @@ public class FontUtils {
     }
 
     public static List<File> getUFontDirs() {
-        return switch (Util.getOperatingSystem()) {
+        return switch (Util.getPlatform()) {
             case WINDOWS -> List.of(new File(System.getProperty("user.home") + "\\AppData\\Local\\Microsoft\\Windows\\Fonts"));
             case OSX -> List.of(new File(System.getProperty("user.home") + "/Library/Fonts/"));
             default -> List.of(new File(System.getProperty("user.home") + "/.local/share/fonts"), new File(System.getProperty("user.home") + "/.fonts"));
@@ -88,7 +88,7 @@ public class FontUtils {
     }
 
     public static List<File> getSFontDirs() {
-        return switch (Util.getOperatingSystem()) {
+        return switch (Util.getPlatform()) {
             case WINDOWS -> List.of(new File(System.getenv("SystemRoot") + "\\Fonts"));
             case OSX -> List.of(new File("/System/Library/Fonts/"));
             default -> List.of(new File("/usr/share/fonts/"));
@@ -153,7 +153,7 @@ public class FontUtils {
     }
 
     public static InputStream stream(String builtin) {
-        return FontUtils.class.getResourceAsStream("/assets/" + MeteorClient.MOD_ID + "/fonts/" + builtin + ".ttf");
+        return FontUtils.class.getResourceAsStream("/assets/" + MeteorClient.RESOURCE_ID + "/fonts/" + builtin + ".ttf");
     }
 
     public static InputStream stream(File file) {

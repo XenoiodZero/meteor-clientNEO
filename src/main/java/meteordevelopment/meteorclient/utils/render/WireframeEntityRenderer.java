@@ -6,33 +6,49 @@
 package meteordevelopment.meteorclient.utils.render;
 
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
+import meteordevelopment.meteorclient.mixin.AgeableListModelAccessor;
+import meteordevelopment.meteorclient.mixin.LivingEntityRendererAccessor;
 import meteordevelopment.meteorclient.renderer.Renderer3D;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.Chams;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.entity.*;
-import net.minecraft.client.render.entity.model.*;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.vehicle.BoatEntity;
-import net.minecraft.util.Arm;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.model.AgeableListModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.ListModel;
+import net.minecraft.client.model.LlamaModel;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.RabbitModel;
+import net.minecraft.client.model.WaterPatchModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.BoatRenderer;
+import net.minecraft.client.renderer.entity.EndCrystalRenderer;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.ItemEntityRenderer;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector4f;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+
 public class WireframeEntityRenderer {
-    private static final MatrixStack matrices = new MatrixStack();
+    private static final PoseStack matrices = new PoseStack();
     private static final Vector4f pos1 = new Vector4f();
     private static final Vector4f pos2 = new Vector4f();
     private static final Vector4f pos3 = new Vector4f();
@@ -50,11 +66,11 @@ public class WireframeEntityRenderer {
         WireframeEntityRenderer.lineColor = lineColor;
         WireframeEntityRenderer.shapeMode = shapeMode;
 
-        offsetX = MathHelper.lerp(event.tickDelta, entity.lastRenderX, entity.getX());
-        offsetY = MathHelper.lerp(event.tickDelta, entity.lastRenderY, entity.getY());
-        offsetZ = MathHelper.lerp(event.tickDelta, entity.lastRenderZ, entity.getZ());
+        offsetX = Mth.lerp(event.tickDelta, entity.xOld, entity.getX());
+        offsetY = Mth.lerp(event.tickDelta, entity.yOld, entity.getY());
+        offsetZ = Mth.lerp(event.tickDelta, entity.zOld, entity.getZ());
 
-        matrices.push();
+        matrices.pushPose();
         matrices.scale((float) scale, (float) scale, (float) scale);
 
         EntityRenderer<?> entityRenderer = mc.getEntityRenderDispatcher().getRenderer(entity);
@@ -65,16 +81,16 @@ public class WireframeEntityRenderer {
             EntityModel<LivingEntity> model = renderer.getModel();
 
             // PlayerEntityRenderer
-            if (entityRenderer instanceof PlayerEntityRenderer r) {
-                PlayerEntityModel<AbstractClientPlayerEntity> playerModel = r.getModel();
+            if (entityRenderer instanceof PlayerRenderer r) {
+                PlayerModel<AbstractClientPlayer> playerModel = r.getModel();
 
-                playerModel.sneaking = entity.isInSneakingPose();
-                BipedEntityModel.ArmPose armPose = PlayerEntityRenderer.getArmPose((AbstractClientPlayerEntity) entity, Hand.MAIN_HAND);
-                BipedEntityModel.ArmPose armPose2 = PlayerEntityRenderer.getArmPose((AbstractClientPlayerEntity) entity, Hand.OFF_HAND);
+                playerModel.crouching = entity.isCrouching();
+                HumanoidModel.ArmPose armPose = PlayerRenderer.getArmPose((AbstractClientPlayer) entity, InteractionHand.MAIN_HAND);
+                HumanoidModel.ArmPose armPose2 = PlayerRenderer.getArmPose((AbstractClientPlayer) entity, InteractionHand.OFF_HAND);
 
-                if (armPose.isTwoHanded()) armPose2 = livingEntity.getOffHandStack().isEmpty() ? BipedEntityModel.ArmPose.EMPTY : BipedEntityModel.ArmPose.ITEM;
+                if (armPose.isTwoHanded()) armPose2 = livingEntity.getOffhandItem().isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
 
-                if (livingEntity.getMainArm() == Arm.RIGHT) {
+                if (livingEntity.getMainArm() == HumanoidArm.RIGHT) {
                     playerModel.rightArmPose = armPose;
                     playerModel.leftArmPose = armPose2;
                 } else {
@@ -83,19 +99,19 @@ public class WireframeEntityRenderer {
                 }
             }
 
-            model.handSwingProgress = livingEntity.getHandSwingProgress(event.tickDelta);
-            model.riding = livingEntity.hasVehicle();
-            model.child = livingEntity.isBaby();
+            model.attackTime = livingEntity.getAttackAnim(event.tickDelta);
+            model.riding = livingEntity.isPassenger();
+            model.young = livingEntity.isBaby();
 
-            float bodyYaw = MathHelper.lerpAngleDegrees(event.tickDelta, livingEntity.prevBodyYaw, livingEntity.bodyYaw);
-            float headYaw = MathHelper.lerpAngleDegrees(event.tickDelta, livingEntity.prevHeadYaw, livingEntity.headYaw);
+            float bodyYaw = Mth.rotLerp(event.tickDelta, livingEntity.yBodyRotO, livingEntity.yBodyRot);
+            float headYaw = Mth.rotLerp(event.tickDelta, livingEntity.yHeadRotO, livingEntity.yHeadRot);
             float yaw = headYaw - bodyYaw;
 
             float animationProgress;
-            if (livingEntity.hasVehicle() && livingEntity.getVehicle() instanceof LivingEntity livingEntity2) {
-                bodyYaw = MathHelper.lerpAngleDegrees(event.tickDelta, livingEntity2.prevBodyYaw, livingEntity2.bodyYaw);
+            if (livingEntity.isPassenger() && livingEntity.getVehicle() instanceof LivingEntity livingEntity2) {
+                bodyYaw = Mth.rotLerp(event.tickDelta, livingEntity2.yBodyRotO, livingEntity2.yBodyRot);
                 yaw = headYaw - bodyYaw;
-                animationProgress = MathHelper.wrapDegrees(yaw);
+                animationProgress = Mth.wrapDegrees(yaw);
 
                 if (animationProgress < -85) animationProgress = -85;
                 if (animationProgress >= 85) animationProgress = 85;
@@ -106,58 +122,60 @@ public class WireframeEntityRenderer {
                 yaw = headYaw - bodyYaw;
             }
 
-            float pitch = MathHelper.lerp(event.tickDelta, livingEntity.prevPitch, livingEntity.getPitch());
+            float pitch = Mth.lerp(event.tickDelta, livingEntity.xRotO, livingEntity.getXRot());
 
-            animationProgress = renderer.getAnimationProgress(livingEntity, event.tickDelta);
+            LivingEntityRendererAccessor rendererAccessor = (LivingEntityRendererAccessor) renderer;
+            animationProgress = rendererAccessor.meteor$invokeGetBob(livingEntity, event.tickDelta);
             float limbDistance = 0;
             float limbAngle = 0;
 
-            if (!livingEntity.hasVehicle() && livingEntity.isAlive()) {
-                limbDistance = livingEntity.limbAnimator.getSpeed(event.tickDelta);
-                limbAngle = livingEntity.limbAnimator.getPos(event.tickDelta);
+            if (!livingEntity.isPassenger() && livingEntity.isAlive()) {
+                limbDistance = livingEntity.walkAnimation.speed(event.tickDelta);
+                limbAngle = livingEntity.walkAnimation.position(event.tickDelta);
 
                 if (livingEntity.isBaby()) limbAngle *= 3;
                 if (limbDistance > 1) limbDistance = 1;
             }
 
-            model.animateModel(livingEntity, limbAngle, limbDistance, event.tickDelta);
-            model.setAngles(livingEntity, limbAngle, limbDistance, animationProgress, yaw, pitch);
+            model.prepareMobModel(livingEntity, limbAngle, limbDistance, event.tickDelta);
+            model.setupAnim(livingEntity, limbAngle, limbDistance, animationProgress, yaw, pitch);
 
-            renderer.setupTransforms(livingEntity, matrices, animationProgress, bodyYaw, event.tickDelta, livingEntity.getScale());
+            rendererAccessor.meteor$invokeSetupRotations(livingEntity, matrices, animationProgress, bodyYaw, event.tickDelta, livingEntity.getScale());
             matrices.scale(-1, -1, 1);
-            renderer.scale(livingEntity, matrices, event.tickDelta);
+            rendererAccessor.meteor$invokeScale(livingEntity, matrices, event.tickDelta);
             matrices.translate(0, -1.5010000467300415, 0);
 
             // Render
-            if (model instanceof AnimalModel m) {
-                if (m.child) {
-                    matrices.push();
+            if (model instanceof AgeableListModel m) {
+                AgeableListModelAccessor modelAccessor = (AgeableListModelAccessor) m;
+                if (m.young) {
+                    matrices.pushPose();
                     float g;
-                    if (m.headScaled) {
-                        g = 1.5F / m.invertedChildHeadScale;
+                    if (m.scaleHead) {
+                        g = 1.5F / m.babyHeadScale;
                         matrices.scale(g, g, g);
                     }
 
-                    matrices.translate(0.0D, m.childHeadYOffset / 16.0F, m.childHeadZOffset / 16.0F);
-                    if (model instanceof BipedEntityModel mo) render(event.renderer, mo.head);
-                    else m.getHeadParts().forEach(modelPart -> render(event.renderer, (ModelPart) modelPart));
-                    matrices.pop();
-                    matrices.push();
-                    g = 1.0F / m.invertedChildBodyScale;
+                    matrices.translate(0.0D, m.babyYHeadOffset / 16.0F, m.babyZHeadOffset / 16.0F);
+                    if (model instanceof HumanoidModel mo) render(event.renderer, mo.head);
+                    else modelAccessor.meteor$invokeHeadParts().forEach(modelPart -> render(event.renderer, modelPart));
+                    matrices.popPose();
+                    matrices.pushPose();
+                    g = 1.0F / m.babyBodyScale;
                     matrices.scale(g, g, g);
-                    matrices.translate(0.0D, m.childBodyYOffset / 16.0F, 0.0D);
-                    if (model instanceof BipedEntityModel mo) {
+                    matrices.translate(0.0D, m.bodyYOffset / 16.0F, 0.0D);
+                    if (model instanceof HumanoidModel mo) {
                         render(event.renderer, mo.body);
                         render(event.renderer, mo.leftArm);
                         render(event.renderer, mo.rightArm);
                         render(event.renderer, mo.leftLeg);
                         render(event.renderer, mo.rightLeg);
                     }
-                    else m.getBodyParts().forEach(modelPart -> render(event.renderer, (ModelPart) modelPart));
-                    matrices.pop();
+                    else modelAccessor.meteor$invokeBodyParts().forEach(modelPart -> render(event.renderer, modelPart));
+                    matrices.popPose();
                 }
                 else {
-                    if (model instanceof BipedEntityModel mo) {
+                    if (model instanceof HumanoidModel mo) {
                         render(event.renderer, mo.head);
                         render(event.renderer, mo.body);
                         render(event.renderer, mo.leftArm);
@@ -166,31 +184,31 @@ public class WireframeEntityRenderer {
                         render(event.renderer, mo.rightLeg);
                     }
                     else {
-                        m.getHeadParts().forEach(modelPart -> render(event.renderer, (ModelPart) modelPart));
-                        m.getBodyParts().forEach(modelPart -> render(event.renderer, (ModelPart) modelPart));
+                        modelAccessor.meteor$invokeHeadParts().forEach(modelPart -> render(event.renderer, modelPart));
+                        modelAccessor.meteor$invokeBodyParts().forEach(modelPart -> render(event.renderer, modelPart));
                     }
                 }
             }
             else {
-                if (model instanceof SinglePartEntityModel m) {
-                    render(event.renderer, m.getPart());
+                if (model instanceof HierarchicalModel m) {
+                    render(event.renderer, m.root());
                 }
-                else if (model instanceof CompositeEntityModel m) {
-                    m.getParts().forEach(modelPart -> render(event.renderer, (ModelPart) modelPart));
+                else if (model instanceof ListModel m) {
+                    m.parts().forEach(modelPart -> render(event.renderer, (ModelPart) modelPart));
                 }
-                else if (model instanceof LlamaEntityModel m) {
-                    if (m.child) {
-                        matrices.push();
+                else if (model instanceof LlamaModel m) {
+                    if (m.young) {
+                        matrices.pushPose();
                         matrices.scale(0.71428573F, 0.64935064F, 0.7936508F);
                         matrices.translate(0.0D, 1.3125D, 0.2199999988079071D);
                         render(event.renderer, m.head);
-                        matrices.pop();
-                        matrices.push();
+                        matrices.popPose();
+                        matrices.pushPose();
                         matrices.scale(0.625F, 0.45454544F, 0.45454544F);
                         matrices.translate(0.0D, 2.0625D, 0.0D);
                         render(event.renderer, m.body);
-                        matrices.pop();
-                        matrices.push();
+                        matrices.popPose();
+                        matrices.pushPose();
                         matrices.scale(0.45454544F, 0.41322312F, 0.45454544F);
                         matrices.translate(0.0D, 2.0625D, 0.0D);
                         render(event.renderer, m.rightHindLeg);
@@ -199,7 +217,7 @@ public class WireframeEntityRenderer {
                         render(event.renderer, m.leftFrontLeg);
                         render(event.renderer, m.rightChest);
                         render(event.renderer, m.leftChest);
-                        matrices.pop();
+                        matrices.popPose();
                     }
                     else {
                         render(event.renderer, m.head);
@@ -212,35 +230,35 @@ public class WireframeEntityRenderer {
                         render(event.renderer, m.leftChest);
                     }
                 }
-                else if (model instanceof RabbitEntityModel m) {
-                    if (m.child) {
-                        matrices.push();
+                else if (model instanceof RabbitModel m) {
+                    if (m.young) {
+                        matrices.pushPose();
                         matrices.scale(0.56666666F, 0.56666666F, 0.56666666F);
                         matrices.translate(0.0D, 1.375D, 0.125D);
                         render(event.renderer, m.head);
                         render(event.renderer, m.leftEar);
                         render(event.renderer, m.rightEar);
                         render(event.renderer, m.nose);
-                        matrices.pop();
-                        matrices.push();
+                        matrices.popPose();
+                        matrices.pushPose();
                         matrices.scale(0.4F, 0.4F, 0.4F);
                         matrices.translate(0.0D, 2.25D, 0.0D);
-                        render(event.renderer, m.leftHindLeg);
-                        render(event.renderer, m.rightHindLeg);
+                        render(event.renderer, m.leftRearFoot);
+                        render(event.renderer, m.rightRearFoot);
                         render(event.renderer, m.leftHaunch);
                         render(event.renderer, m.rightHaunch);
                         render(event.renderer, m.body);
                         render(event.renderer, m.leftFrontLeg);
                         render(event.renderer, m.rightFrontLeg);
                         render(event.renderer, m.tail);
-                        matrices.pop();
+                        matrices.popPose();
                     }
                     else {
-                        matrices.push();
+                        matrices.pushPose();
                         matrices.scale(0.6F, 0.6F, 0.6F);
                         matrices.translate(0.0D, 1.0D, 0.0D);
-                        render(event.renderer, m.leftHindLeg);
-                        render(event.renderer, m.rightHindLeg);
+                        render(event.renderer, m.leftRearFoot);
+                        render(event.renderer, m.rightRearFoot);
                         render(event.renderer, m.leftHaunch);
                         render(event.renderer, m.rightHaunch);
                         render(event.renderer, m.body);
@@ -251,107 +269,107 @@ public class WireframeEntityRenderer {
                         render(event.renderer, m.leftEar);
                         render(event.renderer, m.tail);
                         render(event.renderer, m.nose);
-                        matrices.pop();
+                        matrices.popPose();
                     }
                 }
             }
         }
 
-        if (entityRenderer instanceof EndCrystalEntityRenderer renderer) {
-            EndCrystalEntity crystalEntity = (EndCrystalEntity) entity;
+        if (entityRenderer instanceof EndCrystalRenderer renderer) {
+            EndCrystal crystalEntity = (EndCrystal) entity;
             Chams chams = Modules.get().get(Chams.class);
             boolean chamsEnabled = chams.isActive() && chams.crystals.get();
 
-            matrices.push();
+            matrices.pushPose();
             float h;
             if (chamsEnabled) {
-                float f = (float) crystalEntity.endCrystalAge + event.tickDelta;
-                float g = MathHelper.sin(f * 0.2F) / 2.0F + 0.5F;
+                float f = (float) crystalEntity.time + event.tickDelta;
+                float g = Mth.sin(f * 0.2F) / 2.0F + 0.5F;
                 g = (g * g + g) * 0.4F * chams.crystalsBounce.get().floatValue();
                 h = g - 1.4F;
             }
-            else h = EndCrystalEntityRenderer.getYOffset(crystalEntity, event.tickDelta);
-            float j = ((float) crystalEntity.endCrystalAge + event.tickDelta) * 3.0F;
-            matrices.push();
+            else h = EndCrystalRenderer.getY(crystalEntity, event.tickDelta);
+            float j = ((float) crystalEntity.time + event.tickDelta) * 3.0F;
+            matrices.pushPose();
             if (chamsEnabled) matrices.scale(2.0F * chams.crystalsScale.get().floatValue(), 2.0F * chams.crystalsScale.get().floatValue(), 2.0F * chams.crystalsScale.get().floatValue());
             else matrices.scale(2.0F, 2.0F, 2.0F);
             matrices.translate(0.0D, -0.5D, 0.0D);
-            if (crystalEntity.shouldShowBottom()) render(event.renderer, renderer.bottom);
+            if (crystalEntity.showsBottom()) render(event.renderer, renderer.base);
 
-            if (chamsEnabled) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(j * chams.crystalsRotationSpeed.get().floatValue()));
-            else matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(j));
+            if (chamsEnabled) matrices.mulPose(Axis.YP.rotationDegrees(j * chams.crystalsRotationSpeed.get().floatValue()));
+            else matrices.mulPose(Axis.YP.rotationDegrees(j));
             matrices.translate(0.0D, 1.5F + h / 2.0F, 0.0D);
-            matrices.multiply(new Quaternionf().setAngleAxis(60.0F, EndCrystalEntityRenderer.SINE_45_DEGREES, 0.0F, EndCrystalEntityRenderer.SINE_45_DEGREES));
-            if (!chamsEnabled || chams.renderFrame1.get()) render(event.renderer, renderer.frame);
+            matrices.mulPose(new Quaternionf().setAngleAxis(60.0F, EndCrystalRenderer.SIN_45, 0.0F, EndCrystalRenderer.SIN_45));
+            if (!chamsEnabled || chams.renderFrame1.get()) render(event.renderer, renderer.glass);
             matrices.scale(0.875F, 0.875F, 0.875F);
-            matrices.multiply(new Quaternionf().setAngleAxis(60.0F, EndCrystalEntityRenderer.SINE_45_DEGREES, 0.0F, EndCrystalEntityRenderer.SINE_45_DEGREES));
-            if (chamsEnabled) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(j * chams.crystalsRotationSpeed.get().floatValue()));
-            else matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(j));
-            if (!chamsEnabled || chams.renderFrame2.get()) render(event.renderer, renderer.frame);
+            matrices.mulPose(new Quaternionf().setAngleAxis(60.0F, EndCrystalRenderer.SIN_45, 0.0F, EndCrystalRenderer.SIN_45));
+            if (chamsEnabled) matrices.mulPose(Axis.YP.rotationDegrees(j * chams.crystalsRotationSpeed.get().floatValue()));
+            else matrices.mulPose(Axis.YP.rotationDegrees(j));
+            if (!chamsEnabled || chams.renderFrame2.get()) render(event.renderer, renderer.glass);
             matrices.scale(0.875F, 0.875F, 0.875F);
-            matrices.multiply(new Quaternionf().setAngleAxis(60.0F, EndCrystalEntityRenderer.SINE_45_DEGREES, 0.0F, EndCrystalEntityRenderer.SINE_45_DEGREES));
-            if (chamsEnabled) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(j * chams.crystalsRotationSpeed.get().floatValue()));
-            else matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(j));
-            if (!chamsEnabled || chams.renderCore.get()) render(event.renderer, renderer.core);
-            matrices.pop();
-            matrices.pop();
+            matrices.mulPose(new Quaternionf().setAngleAxis(60.0F, EndCrystalRenderer.SIN_45, 0.0F, EndCrystalRenderer.SIN_45));
+            if (chamsEnabled) matrices.mulPose(Axis.YP.rotationDegrees(j * chams.crystalsRotationSpeed.get().floatValue()));
+            else matrices.mulPose(Axis.YP.rotationDegrees(j));
+            if (!chamsEnabled || chams.renderCore.get()) render(event.renderer, renderer.cube);
+            matrices.popPose();
+            matrices.popPose();
         }
-        else if (entityRenderer instanceof BoatEntityRenderer renderer) {
-            BoatEntity boatEntity = (BoatEntity) entity;
+        else if (entityRenderer instanceof BoatRenderer renderer) {
+            Boat boatEntity = (Boat) entity;
 
-            matrices.push();
+            matrices.pushPose();
             matrices.translate(0.0D, 0.375D, 0.0D);
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0F - MathHelper.lerp(event.tickDelta, entity.prevYaw, entity.getYaw())));
-            float h = (float)boatEntity.getDamageWobbleTicks() - event.tickDelta;
-            float j = boatEntity.getDamageWobbleStrength() - event.tickDelta;
+            matrices.mulPose(Axis.YP.rotationDegrees(180.0F - Mth.lerp(event.tickDelta, entity.yRotO, entity.getYRot())));
+            float h = (float)boatEntity.getHurtTime() - event.tickDelta;
+            float j = boatEntity.getDamage() - event.tickDelta;
             if (j < 0.0F) j = 0.0F;
 
             if (h > 0.0F) {
-                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(MathHelper.sin(h) * h * j / 10.0F * (float)boatEntity.getDamageWobbleSide()));
+                matrices.mulPose(Axis.XP.rotationDegrees(Mth.sin(h) * h * j / 10.0F * (float)boatEntity.getHurtDir()));
             }
 
-            float k = boatEntity.interpolateBubbleWobble(event.tickDelta);
-            if (!MathHelper.approximatelyEquals(k, 0.0F)) {
-                matrices.multiply(new Quaternionf().setAngleAxis(boatEntity.interpolateBubbleWobble(event.tickDelta), 1.0F, 0.0F, 1.0F));
+            float k = boatEntity.getBubbleAngle(event.tickDelta);
+            if (!Mth.equal(k, 0.0F)) {
+                matrices.mulPose(new Quaternionf().setAngleAxis(boatEntity.getBubbleAngle(event.tickDelta), 1.0F, 0.0F, 1.0F));
             }
 
-            CompositeEntityModel<BoatEntity> boatEntityModel = renderer.texturesAndModels.get(boatEntity.getVariant()).getSecond();
+            ListModel<Boat> boatEntityModel = renderer.boatResources.get(boatEntity.getVariant()).getSecond();
             matrices.scale(-1.0F, -1.0F, 1.0F);
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0F));
-            boatEntityModel.setAngles(boatEntity, event.tickDelta, 0.0F, -0.1F, 0.0F, 0.0F);
-            boatEntityModel.getParts().forEach(modelPart -> render(event.renderer, modelPart));
-            if (!boatEntity.isSubmergedInWater() && boatEntityModel instanceof ModelWithWaterPatch modelWithWaterPatch) render(event.renderer, modelWithWaterPatch.getWaterPatch());
+            matrices.mulPose(Axis.YP.rotationDegrees(90.0F));
+            boatEntityModel.setupAnim(boatEntity, event.tickDelta, 0.0F, -0.1F, 0.0F, 0.0F);
+            boatEntityModel.parts().forEach(modelPart -> render(event.renderer, modelPart));
+            if (!boatEntity.isUnderWater() && boatEntityModel instanceof WaterPatchModel modelWithWaterPatch) render(event.renderer, modelWithWaterPatch.waterPatch());
 
-            matrices.pop();
+            matrices.popPose();
         }
         else if (entityRenderer instanceof ItemEntityRenderer) {
-            double dx = (entity.getX() - entity.prevX) * event.tickDelta;
-            double dy = (entity.getY() - entity.prevY) * event.tickDelta;
-            double dz = (entity.getZ() - entity.prevZ) * event.tickDelta;
+            double dx = (entity.getX() - entity.xo) * event.tickDelta;
+            double dy = (entity.getY() - entity.yo) * event.tickDelta;
+            double dz = (entity.getZ() - entity.zo) * event.tickDelta;
 
-            Box box = entity.getBoundingBox();
+            AABB box = entity.getBoundingBox();
             event.renderer.box(dx + box.minX, dy + box.minY, dz + box.minZ, dx + box.maxX, dy + box.maxY, dz + box.maxZ, sideColor, lineColor, shapeMode, 0);
         }
 
-        matrices.pop();
+        matrices.popPose();
     }
 
     private static void render(Renderer3D renderer, ModelPart part) {
-        if (!part.visible || (part.cuboids.isEmpty() && part.children.isEmpty())) return;
+        if (!part.visible || (part.cubes.isEmpty() && part.children.isEmpty())) return;
 
-        matrices.push();
-        part.rotate(matrices);
+        matrices.pushPose();
+        part.translateAndRotate(matrices);
 
-        for (ModelPart.Cuboid cuboid : part.cuboids) render(renderer, cuboid, offsetX, offsetY, offsetZ);
+        for (ModelPart.Cube cuboid : part.cubes) render(renderer, cuboid, offsetX, offsetY, offsetZ);
         for (ModelPart child : part.children.values()) render(renderer, child);
 
-        matrices.pop();
+        matrices.popPose();
     }
 
-    private static void render(Renderer3D renderer, ModelPart.Cuboid cuboid, double offsetX, double offsetY, double offsetZ) {
-        Matrix4f matrix = matrices.peek().getPositionMatrix();
+    private static void render(Renderer3D renderer, ModelPart.Cube cuboid, double offsetX, double offsetY, double offsetZ) {
+        Matrix4f matrix = matrices.last().pose();
 
-        for (ModelPart.Quad quad : cuboid.sides) {
+        for (ModelPart.Polygon quad : cuboid.polygons) {
             // Transform positions
             pos1.set(quad.vertices[0].pos.x / 16, quad.vertices[0].pos.y / 16, quad.vertices[0].pos.z / 16, 1);
             pos1.mul(matrix);

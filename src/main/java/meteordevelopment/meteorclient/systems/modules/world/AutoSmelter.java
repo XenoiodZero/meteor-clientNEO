@@ -14,14 +14,13 @@ import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.block.entity.AbstractFurnaceBlockEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.recipe.RecipeType;
-import net.minecraft.recipe.input.SingleStackRecipeInput;
-import net.minecraft.screen.AbstractFurnaceScreenHandler;
-
+import net.minecraft.world.inventory.AbstractFurnaceMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import java.util.List;
 import java.util.Map;
 
@@ -62,17 +61,17 @@ public class AutoSmelter extends Module {
     private boolean fuelItemFilter(Item item) {
         if (!Utils.canUpdate() && fuelTimeMap == null) return false;
 
-        if (fuelTimeMap == null) fuelTimeMap = AbstractFurnaceBlockEntity.createFuelTimeMap();
+        if (fuelTimeMap == null) fuelTimeMap = AbstractFurnaceBlockEntity.getFuel();
         return fuelTimeMap.containsKey(item);
     }
 
     private boolean smeltableItemFilter(Item item) {
-        return mc.world != null && mc.world.getRecipeManager().getFirstMatch(RecipeType.SMELTING, new SingleStackRecipeInput(item.getDefaultStack()), mc.world).isPresent();
+        return mc.level != null && mc.level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(item.getDefaultInstance()), mc.level).isPresent();
     }
 
-    public void tick(AbstractFurnaceScreenHandler c) {
+    public void tick(AbstractFurnaceMenu c) {
         // Limit actions to happen every n ticks
-        if (mc.player.age % 10 == 0) return;
+        if (mc.player.tickCount % 10 == 0) return;
 
         // Check for fuel
         checkFuel(c);
@@ -84,14 +83,14 @@ public class AutoSmelter extends Module {
         insertItems(c);
     }
 
-    private void insertItems(AbstractFurnaceScreenHandler c) {
-        ItemStack inputItemStack = c.slots.getFirst().getStack();
+    private void insertItems(AbstractFurnaceMenu c) {
+        ItemStack inputItemStack = c.slots.getFirst().getItem();
         if (!inputItemStack.isEmpty()) return;
 
         int slot = -1;
 
         for (int i = 3; i < c.slots.size(); i++) {
-            ItemStack item = c.slots.get(i).getStack();
+            ItemStack item = c.slots.get(i).getItem();
             if (!((IAbstractFurnaceScreenHandler) c).isItemSmeltable(item)) continue;
             if (!smeltableItems.get().contains(item.getItem())) continue;
             if (!smeltableItemFilter(item.getItem())) continue;
@@ -109,15 +108,15 @@ public class AutoSmelter extends Module {
         InvUtils.move().fromId(slot).toId(0);
     }
 
-    private void checkFuel(AbstractFurnaceScreenHandler c) {
-        ItemStack fuelStack = c.slots.get(1).getStack();
+    private void checkFuel(AbstractFurnaceMenu c) {
+        ItemStack fuelStack = c.slots.get(1).getItem();
 
-        if (c.getFuelProgress() > 0) return;
+        if (c.getLitProgress() > 0) return;
         if (!fuelStack.isEmpty()) return;
 
         int slot = -1;
         for (int i = 3; i < c.slots.size(); i++) {
-            ItemStack item = c.slots.get(i).getStack();
+            ItemStack item = c.slots.get(i).getItem();
             if (!fuelItems.get().contains(item.getItem())) continue;
             if (!fuelItemFilter(item.getItem())) continue;
 
@@ -134,8 +133,8 @@ public class AutoSmelter extends Module {
         InvUtils.move().fromId(slot).toId(1);
     }
 
-    private void takeResults(AbstractFurnaceScreenHandler c) {
-        ItemStack resultStack = c.slots.get(2).getStack();
+    private void takeResults(AbstractFurnaceMenu c) {
+        ItemStack resultStack = c.slots.get(2).getItem();
         if (resultStack.isEmpty()) return;
 
         InvUtils.shiftClick().slotId(2);

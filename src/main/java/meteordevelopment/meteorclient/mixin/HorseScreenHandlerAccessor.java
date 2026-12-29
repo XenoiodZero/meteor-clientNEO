@@ -5,13 +5,13 @@
 
 package meteordevelopment.meteorclient.mixin;
 
-import net.minecraft.entity.passive.AbstractHorseEntity;
-import net.minecraft.screen.HorseScreenHandler;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.inventory.HorseInventoryMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(HorseScreenHandler.class)
+@Mixin(HorseInventoryMenu.class)
 public interface HorseScreenHandlerAccessor {
-    @Accessor("entity")
-    AbstractHorseEntity getEntity();
+    @Accessor("horse")
+    AbstractHorse getEntity();
 }

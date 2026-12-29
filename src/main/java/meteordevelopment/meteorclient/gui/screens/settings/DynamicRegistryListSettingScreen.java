@@ -15,21 +15,20 @@ import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WPressable;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.InvalidIdentifierException;
-import net.minecraft.util.Pair;
-
+import net.minecraft.ResourceLocationException;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Tuple;
 import java.util.*;
 import java.util.function.Consumer;
 
 public abstract class DynamicRegistryListSettingScreen<E> extends WindowScreen {
     protected final Setting<?> setting;
-    protected final Collection<RegistryKey<E>> collection;
-    private final RegistryKey<Registry<E>> registryKey;
+    protected final Collection<ResourceKey<E>> collection;
+    private final ResourceKey<Registry<E>> registryKey;
     private final Optional<Registry<E>> registry;
 
     private WTextBox filter;
@@ -37,12 +36,12 @@ public abstract class DynamicRegistryListSettingScreen<E> extends WindowScreen {
 
     private WTable table;
 
-    public DynamicRegistryListSettingScreen(GuiTheme theme, String title, Setting<?> setting, Collection<RegistryKey<E>> collection, RegistryKey<Registry<E>> registryKey) {
+    public DynamicRegistryListSettingScreen(GuiTheme theme, String title, Setting<?> setting, Collection<ResourceKey<E>> collection, ResourceKey<Registry<E>> registryKey) {
         super(theme, title);
 
         this.registryKey = registryKey;
-        this.registry = Optional.ofNullable(MinecraftClient.getInstance().getNetworkHandler())
-            .flatMap(networkHandler -> networkHandler.getRegistryManager().getOptional(registryKey));
+        this.registry = Optional.ofNullable(Minecraft.getInstance().getConnection())
+            .flatMap(networkHandler -> networkHandler.registryAccess().registry(registryKey));
         this.setting = setting;
         this.collection = collection;
     }
@@ -67,20 +66,20 @@ public abstract class DynamicRegistryListSettingScreen<E> extends WindowScreen {
     private void generateWidgets() {
         // Left (all)
         WTable left = abc(pairs -> registry.ifPresent(registry -> {
-            registry.streamEntries()
-                .map(RegistryEntry.Reference::getKey)
+            registry.holders()
+                .map(Holder.Reference::unwrapKey)
                 .filter(Optional::isPresent)
                 .map(Optional::get).forEach(t -> {
                     if (skipValue(t) || collection.contains(t)) return;
 
                     int words = Utils.searchInWords(getValueName(t), filterText);
                     int diff = Utils.searchLevenshteinDefault(getValueName(t), filterText, false);
-                    if (words > 0 || diff <= getValueName(t).length() / 2) pairs.add(new Pair<>(t, -diff));
+                    if (words > 0 || diff <= getValueName(t).length() / 2) pairs.add(new Tuple<>(t, -diff));
                 });
             }), true, t -> {
                 addValue(t);
 
-                RegistryKey<E> v = getAdditionalValue(t);
+                ResourceKey<E> v = getAdditionalValue(t);
                 if (v != null) addValue(v);
             }
         );
@@ -95,31 +94,31 @@ public abstract class DynamicRegistryListSettingScreen<E> extends WindowScreen {
         manualEntry.add(theme.plus()).expandCellX().right().widget().action = () -> {
             String entry = textBox.get().trim();
             try {
-                Identifier id = entry.contains(":") ? Identifier.of(entry) : Identifier.ofVanilla(entry);
-                addValue(RegistryKey.of(registryKey, id));
-            } catch (InvalidIdentifierException e) {}
+                ResourceLocation id = entry.contains(":") ? ResourceLocation.parse(entry) : ResourceLocation.withDefaultNamespace(entry);
+                addValue(ResourceKey.create(registryKey, id));
+            } catch (ResourceLocationException e) {}
         };
 
         table.add(theme.verticalSeparator()).expandWidgetY();
 
         // Right (selected)
         abc(pairs -> {
-            for (RegistryKey<E> value : collection) {
+            for (ResourceKey<E> value : collection) {
                 if (skipValue(value)) continue;
 
                 int words = Utils.searchInWords(getValueName(value), filterText);
                 int diff = Utils.searchLevenshteinDefault(getValueName(value), filterText, false);
-                if (words > 0 || diff <= getValueName(value).length() / 2) pairs.add(new Pair<>(value, -diff));
+                if (words > 0 || diff <= getValueName(value).length() / 2) pairs.add(new Tuple<>(value, -diff));
             }
         }, false, t -> {
             removeValue(t);
 
-            RegistryKey<E> v = getAdditionalValue(t);
+            ResourceKey<E> v = getAdditionalValue(t);
             if (v != null) removeValue(v);
         });
     }
 
-    private void addValue(RegistryKey<E> value) {
+    private void addValue(ResourceKey<E> value) {
         if (!collection.contains(value)) {
             collection.add(value);
 
@@ -129,7 +128,7 @@ public abstract class DynamicRegistryListSettingScreen<E> extends WindowScreen {
         }
     }
 
-    private void removeValue(RegistryKey<E> value) {
+    private void removeValue(ResourceKey<E> value) {
         if (collection.remove(value)) {
             setting.onChanged();
             table.clear();
@@ -137,12 +136,12 @@ public abstract class DynamicRegistryListSettingScreen<E> extends WindowScreen {
         }
     }
 
-    private WTable abc(Consumer<List<Pair<RegistryKey<E>, Integer>>> addValues, boolean isLeft, Consumer<RegistryKey<E>> buttonAction) {
+    private WTable abc(Consumer<List<Tuple<ResourceKey<E>, Integer>>> addValues, boolean isLeft, Consumer<ResourceKey<E>> buttonAction) {
         // Create
         Cell<WTable> cell = this.table.add(theme.table()).top();
         WTable table = cell.widget();
 
-        Consumer<RegistryKey<E>> forEach = t -> {
+        Consumer<ResourceKey<E>> forEach = t -> {
             if (!includeValue(t)) return;
 
             table.add(getValueWidget(t));
@@ -154,29 +153,29 @@ public abstract class DynamicRegistryListSettingScreen<E> extends WindowScreen {
         };
 
         // Sort
-        List<Pair<RegistryKey<E>, Integer>> values = new ArrayList<>();
+        List<Tuple<ResourceKey<E>, Integer>> values = new ArrayList<>();
         addValues.accept(values);
-        if (!filterText.isEmpty()) values.sort(Comparator.comparingInt(value -> -value.getRight()));
-        for (Pair<RegistryKey<E>, Integer> pair : values) forEach.accept(pair.getLeft());
+        if (!filterText.isEmpty()) values.sort(Comparator.comparingInt(value -> -value.getB()));
+        for (Tuple<ResourceKey<E>, Integer> pair : values) forEach.accept(pair.getA());
 
         if (!table.cells.isEmpty()) cell.expandX();
 
         return table;
     }
 
-    protected boolean includeValue(RegistryKey<E> value) {
+    protected boolean includeValue(ResourceKey<E> value) {
         return true;
     }
 
-    protected abstract WWidget getValueWidget(RegistryKey<E> value);
+    protected abstract WWidget getValueWidget(ResourceKey<E> value);
 
-    protected abstract String getValueName(RegistryKey<E> value);
+    protected abstract String getValueName(ResourceKey<E> value);
 
-    protected boolean skipValue(RegistryKey<E> value) {
+    protected boolean skipValue(ResourceKey<E> value) {
         return false;
     }
 
-    protected RegistryKey<E> getAdditionalValue(RegistryKey<E> value) {
+    protected ResourceKey<E> getAdditionalValue(ResourceKey<E> value) {
         return null;
     }
 }

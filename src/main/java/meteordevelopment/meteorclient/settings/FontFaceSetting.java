@@ -9,8 +9,7 @@ import meteordevelopment.meteorclient.renderer.Fonts;
 import meteordevelopment.meteorclient.renderer.text.FontFace;
 import meteordevelopment.meteorclient.renderer.text.FontFamily;
 import meteordevelopment.meteorclient.renderer.text.FontInfo;
-import net.minecraft.nbt.NbtCompound;
-
+import net.minecraft.nbt.CompoundTag;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -56,14 +55,14 @@ public class FontFaceSetting extends Setting<FontFace> {
     }
 
     @Override
-    protected NbtCompound save(NbtCompound tag) {
+    protected CompoundTag save(CompoundTag tag) {
         tag.putString("family", get().info.family());
         tag.putString("type", get().info.type().toString());
         return tag;
     }
 
     @Override
-    protected FontFace load(NbtCompound tag) {
+    protected FontFace load(CompoundTag tag) {
         String family = tag.getString("family");
         FontInfo.Type type;
 

@@ -5,18 +5,18 @@
 
 package meteordevelopment.meteorclient.mixin;
 
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(PlayerPositionLookS2CPacket.class)
+@Mixin(ClientboundPlayerPositionPacket.class)
 public interface PlayerPositionLookS2CPacketAccessor {
     @Mutable
-    @Accessor("yaw")
+    @Accessor("yRot")
     void setYaw(float yaw);
 
     @Mutable
-    @Accessor("pitch")
+    @Accessor("xRot")
     void setPitch(float pitch);
 }

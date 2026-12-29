@@ -10,12 +10,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import java.util.Set;
 
 public class GhostHand extends Module {
@@ -27,24 +26,24 @@ public class GhostHand extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (!mc.options.useKey.isPressed() || mc.player.isSneaking()) return;
+        if (!mc.options.keyUse.isDown() || mc.player.isShiftKeyDown()) return;
 
-        if (mc.world.getBlockState(BlockPos.ofFloored(mc.player.raycast(mc.player.getBlockInteractionRange(), mc.getRenderTickCounter().getTickDelta(true), false).getPos())).hasBlockEntity()) return;
+        if (mc.level.getBlockState(BlockPos.containing(mc.player.pick(mc.player.blockInteractionRange(), mc.getTimer().getGameTimeDeltaPartialTick(true), false).getLocation())).hasBlockEntity()) return;
 
-        Vec3d direction = new Vec3d(0, 0, 0.1)
-                .rotateX(-(float) Math.toRadians(mc.player.getPitch()))
-                .rotateY(-(float) Math.toRadians(mc.player.getYaw()));
+        Vec3 direction = new Vec3(0, 0, 0.1)
+                .xRot(-(float) Math.toRadians(mc.player.getXRot()))
+                .yRot(-(float) Math.toRadians(mc.player.getYRot()));
 
         posList.clear();
 
-        for (int i = 1; i < mc.player.getBlockInteractionRange() * 10; i++) {
-            BlockPos pos = BlockPos.ofFloored(mc.player.getCameraPosVec(mc.getRenderTickCounter().getTickDelta(true)).add(direction.multiply(i)));
+        for (int i = 1; i < mc.player.blockInteractionRange() * 10; i++) {
+            BlockPos pos = BlockPos.containing(mc.player.getEyePosition(mc.getTimer().getGameTimeDeltaPartialTick(true)).add(direction.scale(i)));
 
             if (posList.contains(pos)) continue;
             posList.add(pos);
 
-            if (mc.world.getBlockState(pos).hasBlockEntity()) {
-                mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, new BlockHitResult(new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), Direction.UP, pos, true));
+            if (mc.level.getBlockState(pos).hasBlockEntity()) {
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), Direction.UP, pos, true));
                 return;
             }
         }

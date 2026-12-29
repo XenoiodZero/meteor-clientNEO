@@ -23,12 +23,12 @@ import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BowItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.util.Hand;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_MIDDLE;
 
@@ -90,11 +90,11 @@ public class MiddleClickExtra extends Module {
 
     @EventHandler
     private void onMouseButton(MouseButtonEvent event) {
-        if (event.action != KeyAction.Press || event.button != GLFW_MOUSE_BUTTON_MIDDLE || mc.currentScreen != null) return;
+        if (event.action != KeyAction.Press || event.button != GLFW_MOUSE_BUTTON_MIDDLE || mc.screen != null) return;
 
         if (mode.get() == Mode.AddFriend) {
-            if (mc.targetedEntity == null) return;
-            if (!(mc.targetedEntity instanceof PlayerEntity player)) return;
+            if (mc.crosshairPickEntity == null) return;
+            if (!(mc.crosshairPickEntity instanceof Player player)) return;
 
             if (!Friends.get().isFriend(player)) {
                 Friends.get().add(new Friend(player));
@@ -114,7 +114,7 @@ public class MiddleClickExtra extends Module {
             return;
         }
 
-        selectedSlot = mc.player.getInventory().selectedSlot;
+        selectedSlot = mc.player.getInventory().selected;
         itemSlot = result.slot();
         wasHeld = result.isMainHand();
 
@@ -124,10 +124,10 @@ public class MiddleClickExtra extends Module {
         }
 
         if (mode.get().immediate) {
-            mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
             swapBack(false);
         } else {
-            mc.options.useKey.setPressed(true);
+            mc.options.keyUse.setDown(true);
             isUsing = true;
         }
     }
@@ -137,16 +137,16 @@ public class MiddleClickExtra extends Module {
         if (!isUsing) return;
         boolean pressed = true;
 
-        if (mc.player.getMainHandStack().getItem() instanceof BowItem) {
-            pressed = BowItem.getPullProgress(mc.player.getItemUseTime()) < 1;
+        if (mc.player.getMainHandItem().getItem() instanceof BowItem) {
+            pressed = BowItem.getPowerForTime(mc.player.getTicksUsingItem()) < 1;
         }
 
-        mc.options.useKey.setPressed(pressed);
+        mc.options.keyUse.setDown(pressed);
     }
 
     @EventHandler
     private void onPacketSendEvent(PacketEvent.Send event) {
-        if (event.packet instanceof UpdateSelectedSlotC2SPacket) {
+        if (event.packet instanceof ServerboundSetCarriedItemPacket) {
             stopIfUsing(true);
         }
     }
@@ -164,7 +164,7 @@ public class MiddleClickExtra extends Module {
     private void stopIfUsing(boolean wasCancelled) {
         if (isUsing) {
             swapBack(wasCancelled);
-            mc.options.useKey.setPressed(false);
+            mc.options.keyUse.setDown(false);
             isUsing = false;
         }
     }

@@ -6,6 +6,7 @@
 package meteordevelopment.meteorclient.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.mojang.blaze3d.vertex.PoseStack;
 import meteordevelopment.meteorclient.mixininterface.IEntityRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.Fullbright;
@@ -13,16 +14,15 @@ import meteordevelopment.meteorclient.systems.modules.render.Nametags;
 import meteordevelopment.meteorclient.systems.modules.render.NoRender;
 import meteordevelopment.meteorclient.utils.entity.EntityUtils;
 import meteordevelopment.meteorclient.utils.render.postprocess.PostProcessShaders;
-import net.minecraft.client.render.Frustum;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.FallingBlockEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.LightType;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.LightLayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -33,14 +33,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(EntityRenderer.class)
 public abstract class EntityRendererMixin<T extends Entity> implements IEntityRenderer {
     @Shadow
-    public abstract Identifier getTexture(Entity entity);
+    public abstract ResourceLocation getTextureLocation(Entity entity);
 
-    @Inject(method = "renderLabelIfPresent", at = @At("HEAD"), cancellable = true)
-    private void onRenderLabel(T entity, Text text, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, float tickDelta, CallbackInfo ci) {
+    @Inject(method = "renderNameTag", at = @At("HEAD"), cancellable = true)
+    private void onRenderLabel(T entity, Component text, PoseStack matrices, MultiBufferSource vertexConsumers, int light, float tickDelta, CallbackInfo ci) {
         if (PostProcessShaders.rendering) ci.cancel();
         if (Modules.get().get(NoRender.class).noNametags()) ci.cancel();
-        if (!(entity instanceof PlayerEntity)) return;
-        if (Modules.get().get(Nametags.class).playerNametags() && !(EntityUtils.getGameMode((PlayerEntity) entity) == null && Modules.get().get(Nametags.class).excludeBots()))
+        if (!(entity instanceof Player)) return;
+        if (Modules.get().get(Nametags.class).playerNametags() && !(EntityUtils.getGameMode((Player) entity) == null && Modules.get().get(Nametags.class).excludeBots()))
             ci.cancel();
     }
 
@@ -50,18 +50,18 @@ public abstract class EntityRendererMixin<T extends Entity> implements IEntityRe
         if (Modules.get().get(NoRender.class).noFallingBlocks() && entity instanceof FallingBlockEntity) cir.cancel();
     }
 
-    @ModifyReturnValue(method = "getSkyLight", at = @At("RETURN"))
+    @ModifyReturnValue(method = "getSkyLightLevel", at = @At("RETURN"))
     private int onGetSkyLight(int original) {
-        return Math.max(Modules.get().get(Fullbright.class).getLuminance(LightType.SKY), original);
+        return Math.max(Modules.get().get(Fullbright.class).getLuminance(LightLayer.SKY), original);
     }
 
-    @ModifyReturnValue(method = "getBlockLight", at = @At("RETURN"))
+    @ModifyReturnValue(method = "getBlockLightLevel", at = @At("RETURN"))
     private int onGetBlockLight(int original) {
-        return Math.max(Modules.get().get(Fullbright.class).getLuminance(LightType.BLOCK), original);
+        return Math.max(Modules.get().get(Fullbright.class).getLuminance(LightLayer.BLOCK), original);
     }
 
     @Override
-    public Identifier getTextureInterface(Entity entity) {
-        return getTexture(entity);
+    public ResourceLocation getTextureInterface(Entity entity) {
+        return getTextureLocation(entity);
     }
 }

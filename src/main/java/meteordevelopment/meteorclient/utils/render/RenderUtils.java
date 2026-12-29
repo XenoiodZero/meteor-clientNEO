@@ -13,16 +13,14 @@ import meteordevelopment.meteorclient.utils.PostInit;
 import meteordevelopment.meteorclient.utils.misc.Pool;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -31,8 +29,11 @@ import java.util.List;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+
 public class RenderUtils {
-    public static Vec3d center;
+    public static Vec3 center;
 
     private static final Pool<RenderBlock> renderBlockPool = new Pool<>(RenderBlock::new);
     private static final List<RenderBlock> renderBlocks = new ArrayList<>();
@@ -46,55 +47,55 @@ public class RenderUtils {
     }
 
     // Items
-    public static void drawItem(DrawContext drawContext, ItemStack itemStack, int x, int y, float scale, boolean overlay, String countOverride) {
-        MatrixStack matrices = drawContext.getMatrices();
-        matrices.push();
+    public static void drawItem(GuiGraphics drawContext, ItemStack itemStack, int x, int y, float scale, boolean overlay, String countOverride) {
+        PoseStack matrices = drawContext.pose();
+        matrices.pushPose();
         matrices.scale(scale, scale, 1f);
         matrices.translate(0, 0, 401); // Thanks Mojang
 
         int scaledX = (int) (x / scale);
         int scaledY = (int) (y / scale);
 
-        drawContext.drawItem(itemStack, scaledX, scaledY);
-        if (overlay) drawContext.drawItemInSlot(mc.textRenderer, itemStack, scaledX, scaledY, countOverride);
+        drawContext.renderItem(itemStack, scaledX, scaledY);
+        if (overlay) drawContext.renderItemDecorations(mc.font, itemStack, scaledX, scaledY, countOverride);
 
-        matrices.pop();
+        matrices.popPose();
     }
 
-    public static void drawItem(DrawContext drawContext, ItemStack itemStack, int x, int y, float scale, boolean overlay) {
+    public static void drawItem(GuiGraphics drawContext, ItemStack itemStack, int x, int y, float scale, boolean overlay) {
         drawItem(drawContext, itemStack, x, y, scale, overlay, null);
     }
 
     public static void updateScreenCenter() {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
 
         Vector3f pos = new Vector3f(0, 0, 1);
 
-        if (mc.options.getBobView().getValue()) {
-            MatrixStack bobViewMatrices = new MatrixStack();
+        if (mc.options.bobView().get()) {
+            PoseStack bobViewMatrices = new PoseStack();
 
             bobView(bobViewMatrices);
-            pos.mulPosition(bobViewMatrices.peek().getPositionMatrix().invert());
+            pos.mulPosition(bobViewMatrices.last().pose().invert());
         }
 
-        center = new Vec3d(pos.x, -pos.y, pos.z)
-            .rotateX(-(float) Math.toRadians(mc.gameRenderer.getCamera().getPitch()))
-            .rotateY(-(float) Math.toRadians(mc.gameRenderer.getCamera().getYaw()))
-            .add(mc.gameRenderer.getCamera().getPos());
+        center = new Vec3(pos.x, -pos.y, pos.z)
+            .xRot(-(float) Math.toRadians(mc.gameRenderer.getMainCamera().getXRot()))
+            .yRot(-(float) Math.toRadians(mc.gameRenderer.getMainCamera().getYRot()))
+            .add(mc.gameRenderer.getMainCamera().getPosition());
     }
 
-    private static void bobView(MatrixStack matrices) {
-        Entity cameraEntity = MinecraftClient.getInstance().getCameraEntity();
+    private static void bobView(PoseStack matrices) {
+        Entity cameraEntity = Minecraft.getInstance().getCameraEntity();
 
-        if (cameraEntity instanceof PlayerEntity playerEntity) {
-            float f = mc.getRenderTickCounter().getTickDelta(true);
-            float g = playerEntity.horizontalSpeed - playerEntity.prevHorizontalSpeed;
-            float h = -(playerEntity.horizontalSpeed + g * f);
-            float i = MathHelper.lerp(f, playerEntity.prevStrideDistance, playerEntity.strideDistance);
+        if (cameraEntity instanceof Player playerEntity) {
+            float f = mc.getTimer().getGameTimeDeltaPartialTick(true);
+            float g = playerEntity.walkDist - playerEntity.walkDistO;
+            float h = -(playerEntity.walkDist + g * f);
+            float i = Mth.lerp(f, playerEntity.oBob, playerEntity.bob);
 
-            matrices.translate(-(MathHelper.sin(h * 3.1415927f) * i * 0.5), Math.abs(MathHelper.cos(h * 3.1415927f) * i), 0);
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(MathHelper.sin(h * 3.1415927f) * i * 3));
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(Math.abs(MathHelper.cos(h * 3.1415927f - 0.2f) * i) * 5));
+            matrices.translate(-(Mth.sin(h * 3.1415927f) * i * 0.5), Math.abs(Mth.cos(h * 3.1415927f) * i), 0);
+            matrices.mulPose(Axis.ZP.rotationDegrees(Mth.sin(h * 3.1415927f) * i * 3));
+            matrices.mulPose(Axis.XP.rotationDegrees(Math.abs(Mth.cos(h * 3.1415927f - 0.2f) * i) * 5));
         }
     }
 
@@ -134,7 +135,7 @@ public class RenderUtils {
     }
 
     public static class RenderBlock {
-        public BlockPos.Mutable pos = new BlockPos.Mutable();
+        public BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
         public Color sideColor, lineColor;
         public ShapeMode shapeMode;

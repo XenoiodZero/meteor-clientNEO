@@ -8,6 +8,7 @@ package meteordevelopment.meteorclient.systems.hud;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
+import com.mojang.blaze3d.vertex.PoseStack;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import meteordevelopment.meteorclient.MeteorClient;
@@ -20,10 +21,9 @@ import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.render.RenderUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import org.lwjgl.BufferUtils;
 
 import java.nio.ByteBuffer;
@@ -50,14 +50,14 @@ public class HudRenderer {
         })
         .build(CacheLoader.from(HudRenderer::loadFont));
 
-    public DrawContext drawContext;
+    public GuiGraphics drawContext;
     public double delta;
 
     private HudRenderer() {
         MeteorClient.EVENT_BUS.subscribe(this);
     }
 
-    public void begin(DrawContext drawContext) {
+    public void begin(GuiGraphics drawContext) {
         Renderer2D.COLOR.begin();
 
         this.drawContext = drawContext;
@@ -70,7 +70,7 @@ public class HudRenderer {
     }
 
     public void end() {
-        Renderer2D.COLOR.render(new MatrixStack());
+        Renderer2D.COLOR.render(new PoseStack());
 
         if (hud.hasCustomFont()) {
             // Render fonts that were visited this frame and move to cache which weren't visited
@@ -78,7 +78,7 @@ public class HudRenderer {
                 FontHolder fontHolder = it.next();
 
                 if (fontHolder.visited) {
-                    GL.bindTexture(fontHolder.font.texture.getGlId());
+                    GL.bindTexture(fontHolder.font.texture.getId());
                     fontHolder.getMesh().render(null);
                 }
                 else {
@@ -116,7 +116,7 @@ public class HudRenderer {
         Renderer2D.COLOR.triangle(x1, y1, x2, y2, x3, y3, color);
     }
 
-    public void texture(Identifier id, double x, double y, double width, double height, Color color) {
+    public void texture(ResourceLocation id, double x, double y, double width, double height, Color color) {
         GL.bindTexture(id);
 
         Renderer2D.TEXTURE.begin();
@@ -274,7 +274,7 @@ public class HudRenderer {
         }
 
         public void destroy() {
-            font.texture.clearGlId();
+            font.texture.releaseId();
             if (mesh != null) mesh.destroy();
         }
     }

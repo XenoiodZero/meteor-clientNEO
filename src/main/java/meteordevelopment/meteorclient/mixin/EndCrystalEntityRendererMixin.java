@@ -8,15 +8,13 @@ package meteordevelopment.meteorclient.mixin;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.Chams;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EndCrystalEntityRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EndCrystalRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -28,32 +26,35 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
-import static net.minecraft.client.render.entity.EndCrystalEntityRenderer.getYOffset;
+import static net.minecraft.client.renderer.entity.EndCrystalRenderer.getY;
 
-@Mixin(EndCrystalEntityRenderer.class)
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+
+@Mixin(EndCrystalRenderer.class)
 public abstract class EndCrystalEntityRendererMixin {
     @Mutable @Shadow @Final
-    private static RenderLayer END_CRYSTAL;
+    private static RenderType RENDER_TYPE;
 
     @Shadow @Final
-    private static Identifier TEXTURE;
+    private static ResourceLocation END_CRYSTAL_LOCATION;
 
     @Shadow @Final
-    public ModelPart core;
+    public ModelPart cube;
 
     @Shadow @Final
-    public ModelPart frame;
+    public ModelPart glass;
 
     // Texture
-    @Inject(method = "render(Lnet/minecraft/entity/decoration/EndCrystalEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At("HEAD"))
-    private void render(EndCrystalEntity endCrystalEntity, float f, float g, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i, CallbackInfo ci) {
+    @Inject(method = "render(Lnet/minecraft/world/entity/boss/enderdragon/EndCrystal;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At("HEAD"))
+    private void render(EndCrystal endCrystalEntity, float f, float g, PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int i, CallbackInfo ci) {
         Chams module = Modules.get().get(Chams.class);
 
-        END_CRYSTAL = RenderLayer.getEntityTranslucent((module.isActive() && module.crystals.get() && !module.crystalsTexture.get()) ? Chams.BLANK : TEXTURE);
+        RENDER_TYPE = RenderType.entityTranslucent((module.isActive() && module.crystals.get() && !module.crystalsTexture.get()) ? Chams.BLANK : END_CRYSTAL_LOCATION);
     }
 
     // Scale
-    @ModifyArgs(method = "render(Lnet/minecraft/entity/decoration/EndCrystalEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/util/math/MatrixStack;scale(FFF)V", ordinal = 0))
+    @ModifyArgs(method = "render(Lnet/minecraft/world/entity/boss/enderdragon/EndCrystal;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V", ordinal = 0))
     private void modifyScale(Args args) {
         Chams module = Modules.get().get(Chams.class);
         if (!module.isActive() || !module.crystals.get()) return;
@@ -64,19 +65,19 @@ public abstract class EndCrystalEntityRendererMixin {
     }
 
     // Bounce
-    @Redirect(method = "render(Lnet/minecraft/entity/decoration/EndCrystalEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/entity/EndCrystalEntityRenderer;getYOffset(Lnet/minecraft/entity/decoration/EndCrystalEntity;F)F"))
-    private float getYOff(EndCrystalEntity crystal, float tickDelta) {
+    @Redirect(method = "render(Lnet/minecraft/world/entity/boss/enderdragon/EndCrystal;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/EndCrystalRenderer;getY(Lnet/minecraft/world/entity/boss/enderdragon/EndCrystal;F)F"))
+    private float getYOff(EndCrystal crystal, float tickDelta) {
         Chams module = Modules.get().get(Chams.class);
-        if (!module.isActive() || !module.crystals.get()) return getYOffset(crystal, tickDelta);
+        if (!module.isActive() || !module.crystals.get()) return getY(crystal, tickDelta);
 
-        float f = (float) crystal.endCrystalAge + tickDelta;
-        float g = MathHelper.sin(f * 0.2F) / 2.0F + 0.5F;
+        float f = (float) crystal.time + tickDelta;
+        float g = Mth.sin(f * 0.2F) / 2.0F + 0.5F;
         g = (g * g + g) * 0.4F * module.crystalsBounce.get().floatValue();
         return g - 1.4F;
     }
 
     // Rotation speed
-    @ModifyArgs(method = "render(Lnet/minecraft/entity/decoration/EndCrystalEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/RotationAxis;rotationDegrees(F)Lorg/joml/Quaternionf;"))
+    @ModifyArgs(method = "render(Lnet/minecraft/world/entity/boss/enderdragon/EndCrystal;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Lcom/mojang/math/Axis;rotationDegrees(F)Lorg/joml/Quaternionf;"))
     private void modifySpeed(Args args) {
         Chams module = Modules.get().get(Chams.class);
         if (!module.isActive() || !module.crystals.get()) return;
@@ -85,46 +86,46 @@ public abstract class EndCrystalEntityRendererMixin {
     }
 
     // Core
-    @Redirect(method = "render(Lnet/minecraft/entity/decoration/EndCrystalEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/ModelPart;render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;II)V", ordinal = 3))
-    private void modifyCore(ModelPart modelPart, MatrixStack matrices, VertexConsumer vertices, int light, int overlay) {
+    @Redirect(method = "render(Lnet/minecraft/world/entity/boss/enderdragon/EndCrystal;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V", ordinal = 3))
+    private void modifyCore(ModelPart modelPart, PoseStack matrices, VertexConsumer vertices, int light, int overlay) {
         Chams module = Modules.get().get(Chams.class);
         if (!module.isActive() || !module.crystals.get()) {
-            core.render(matrices, vertices, light, overlay);
+            this.cube.render(matrices, vertices, light, overlay);
             return;
         }
 
         if (module.renderCore.get()) {
             Color color = module.crystalsCoreColor.get();
-            core.render(matrices, vertices, light, overlay, color.getPacked());
+            this.cube.render(matrices, vertices, light, overlay, color.getPacked());
         }
     }
 
     // Frame
-    @Redirect(method = "render(Lnet/minecraft/entity/decoration/EndCrystalEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/ModelPart;render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;II)V", ordinal = 1))
-    private void modifyFrame1(ModelPart modelPart, MatrixStack matrices, VertexConsumer vertices, int light, int overlay) {
+    @Redirect(method = "render(Lnet/minecraft/world/entity/boss/enderdragon/EndCrystal;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V", ordinal = 1))
+    private void modifyFrame1(ModelPart modelPart, PoseStack matrices, VertexConsumer vertices, int light, int overlay) {
         Chams module = Modules.get().get(Chams.class);
         if (!module.isActive() || !module.crystals.get()) {
-            frame.render(matrices, vertices, light, overlay);
+            this.glass.render(matrices, vertices, light, overlay);
             return;
         }
 
         if (module.renderFrame1.get()) {
             Color color = module.crystalsFrame1Color.get();
-            frame.render(matrices, vertices, light, overlay, color.getPacked());
+            this.glass.render(matrices, vertices, light, overlay, color.getPacked());
         }
     }
 
-    @Redirect(method = "render(Lnet/minecraft/entity/decoration/EndCrystalEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/ModelPart;render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;II)V", ordinal = 2))
-    private void modifyFrame2(ModelPart modelPart, MatrixStack matrices, VertexConsumer vertices, int light, int overlay) {
+    @Redirect(method = "render(Lnet/minecraft/world/entity/boss/enderdragon/EndCrystal;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V", ordinal = 2))
+    private void modifyFrame2(ModelPart modelPart, PoseStack matrices, VertexConsumer vertices, int light, int overlay) {
         Chams module = Modules.get().get(Chams.class);
         if (!module.isActive() || !module.crystals.get()) {
-            frame.render(matrices, vertices, light, overlay);
+            this.glass.render(matrices, vertices, light, overlay);
             return;
         }
 
         if (module.renderFrame2.get()) {
             Color color = module.crystalsFrame2Color.get();
-            frame.render(matrices, vertices, light, overlay, color.getPacked());
+            this.glass.render(matrices, vertices, light, overlay, color.getPacked());
         }
     }
 }

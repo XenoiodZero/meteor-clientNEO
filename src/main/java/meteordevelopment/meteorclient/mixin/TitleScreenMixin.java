@@ -15,11 +15,11 @@ import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
 import meteordevelopment.meteorclient.utils.player.TitleScreenCredits;
 import meteordevelopment.meteorclient.utils.render.prompts.OkPrompt;
 import meteordevelopment.meteorclient.utils.render.prompts.YesNoPrompt;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.text.Text;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,12 +29,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(TitleScreen.class)
 public abstract class TitleScreenMixin extends Screen {
-    public TitleScreenMixin(Text title) {
+    public TitleScreenMixin(Component title) {
         super(title);
     }
 
-    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/DrawContext;drawTextWithShadow(Lnet/minecraft/client/font/TextRenderer;Ljava/lang/String;III)I", ordinal = 0))
-    private void onRenderIdkDude(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    @Inject(method = "render", at = @At("HEAD"))
+    private void onRenderIdkDude(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (Utils.firstTimeTitleScreen) {
             Utils.firstTimeTitleScreen = false;
 
@@ -56,13 +56,13 @@ public abstract class TitleScreenMixin extends Screen {
                             .message("Your version: %s", MeteorClient.VERSION)
                             .message("Latest version: %s", latestVer)
                             .message("Do you want to update?")
-                            .onYes(() -> Util.getOperatingSystem().open("https://meteorclient.com/"))
+                            .onYes(() -> Util.getPlatform().openUri("https://meteorclient.com/"))
                             .onNo(() -> OkPrompt.create()
                                 .title("Are you sure?")
                                 .message("Using old versions of Meteor is not recommended")
                                 .message("and could report in issues.")
                                 .id("new-update-no")
-                                .onOk(this::close)
+                                .onOk(this::onClose)
                                 .show())
                             .id("new-update")
                             .show();
@@ -73,7 +73,7 @@ public abstract class TitleScreenMixin extends Screen {
     }
 
     @Inject(method = "render", at = @At("TAIL"))
-    private void onRender(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void onRender(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (Config.get().titleScreenCredits.get()) TitleScreenCredits.render(context);
     }
 

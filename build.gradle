@@ -1,16 +1,29 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 plugins {
-    id "fabric-loom" version "1.7-SNAPSHOT"
+    id "net.neoforged.moddev" version "2.0.152"
     id "maven-publish"
-    id "com.github.johnrengelman.shadow" version "8.1.1"
 }
 
 base {
-    archivesBaseName = project.archives_base_name
+    archivesName = project.archives_base_name
     version = project.mod_version + (project.hasProperty("devbuild") ? ("-" + project.findProperty("devbuild")) : "")
     group = project.maven_group
 }
 
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+
+    withSourcesJar()
+}
+
 repositories {
+    maven {
+        name = "NeoForged"
+        url = "https://maven.neoforged.net/releases"
+    }
     maven {
         name = "meteor-maven"
         url = "https://maven.meteordev.org/releases"
@@ -20,160 +33,162 @@ repositories {
         url = "https://maven.meteordev.org/snapshots"
     }
     maven {
-        name = "modrinth"
-        url = "https://api.modrinth.com/maven"
-
-        content {
+        name = "ViaVersion"
+        url = "https://repo.viaversion.com"
+    }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "modrinth"
+                url = "https://api.modrinth.com/maven"
+            }
+        }
+        filter {
             includeGroup "maven.modrinth"
         }
     }
-    maven {
-        name = "vram"
-        url = "https://maven.vram.io//"
-    }
-    maven {
-        name = "ViaVersion"
-        url = "https://repo.viaversion.com"
+    exclusiveContent {
+        forRepository {
+            ivy {
+                name = "baritone-github-releases"
+                url = "https://github.com/cabaletta/baritone/releases/download/"
+                patternLayout {
+                    artifact("v[revision]/[artifact]-[revision].[ext]")
+                }
+                metadataSources {
+                    artifact()
+                }
+            }
+        }
+        filter {
+            includeGroup "cabaletta"
+        }
     }
     mavenCentral()
 }
 
 configurations {
-    // include mods
-    modImplementation.extendsFrom(modInclude)
-    include.extendsFrom(modInclude)
-
-    // include libraries
-    implementation.extendsFrom(library)
-    shadow.extendsFrom(library)
+    jij
+    sodiumWrapper
 }
 
 dependencies {
-    // Fabric
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modInclude fabricApi.module("fabric-resource-loader-v0", project.fapi_version)
+    // Optional NeoForge 1.21.1 mod integrations
+    sodiumWrapper("maven.modrinth:sodium:${project.sodium_version}") { transitive = false }
+    compileOnly(project.files({
+        zipTree(configurations.sodiumWrapper.singleFile).matching {
+            include "META-INF/jarjar/*.jar"
+        }.files
+    }))
+    compileOnly("maven.modrinth:lithium:${project.lithium_version}") { transitive = false }
+    compileOnly("maven.modrinth:iris:${project.iris_version}") { transitive = false }
+    compileOnly("cabaletta:baritone-unoptimized-neoforge:${project.baritone_version}") { transitive = false }
+    compileOnly "org.reflections:reflections:0.10.2"
 
-    // Compat fixes
-    modCompileOnly fabricApi.module("fabric-renderer-indigo", project.fapi_version)
-    modCompileOnly("maven.modrinth:sodium:${project.sodium_version}") { transitive = false }
-    modCompileOnly("maven.modrinth:lithium:${project.lithium_version}") { transitive = false }
-    modCompileOnly("maven.modrinth:iris:${project.iris_version}") { transitive = false }
-    modCompileOnly("de.florianmichael:ViaFabricPlus:${project.viafabricplus_version}") { transitive = false }
-
-    // Baritone (https://github.com/MeteorDevelopment/baritone)
-    modCompileOnly "meteordevelopment:baritone:${project.baritone_version}-SNAPSHOT"
-
-    // Libraries
-    library "meteordevelopment:orbit:${project.orbit_version}"
-    library "meteordevelopment:starscript:${project.starscript_version}"
-    library "meteordevelopment:discord-ipc:${project.discordipc_version}"
-    library "org.reflections:reflections:${project.reflections_version}"
-    library("io.netty:netty-handler-proxy:${project.netty_version}") { transitive = false }
-    library("io.netty:netty-codec-socks:${project.netty_version}") { transitive = false }
-    library "de.florianmichael:WaybackAuthLib:${project.waybackauthlib_version}"
-
-    // Launch sub project
-    shadow project(":launch")
-}
-
-loom {
-    accessWidenerPath = file("src/main/resources/meteor-client.accesswidener")
-}
-
-afterEvaluate {
-    migrateMappings.configure {
-        outputDir = project.file("src/main/java")
+    // Libraries bundled via NeoForge Jar-in-Jar
+    jij "meteordevelopment:orbit:${project.orbit_version}"
+    jij "meteordevelopment:starscript:${project.starscript_version}"
+    jij "meteordevelopment:discord-ipc:${project.discordipc_version}"
+    jij("io.netty:netty-handler-proxy:${project.netty_version}") { transitive = false }
+    jij("io.netty:netty-codec-socks:${project.netty_version}") { transitive = false }
+    jij "de.florianmichael:WaybackAuthLib:${project.waybackauthlib_version}"
+    jij("net.raphimc:MinecraftAuth:${project.minecraftauth_version}") {
+        exclude group: "com.google.code.gson"
+        exclude group: "com.google.errorprone"
+        exclude group: "org.slf4j"
     }
 }
 
-tasks {
-    processResources {
-        def propertyMap = [
-            "version"          : project.version,
-            "devbuild"         : project.findProperty("devbuild") ?: "",
-            "commit"           : project.findProperty("commit") ?: "",
-            "minecraft_version": project.minecraft_version,
-            "loader_version"   : project.loader_version
-        ]
+neoForge {
+    version = project.neoforge_version
 
-        inputs.properties(propertyMap)
-        filesMatching("fabric.mod.json") {
-            expand(propertyMap)
+    accessTransformers {
+        from project.file("src/main/resources/META-INF/accesstransformer.cfg")
+    }
+
+    runs {
+        client {
+            client()
+            gameDirectory = project.file("run")
         }
     }
 
-    jar {
-        from("LICENSE") {
-            rename { "${it}_${project.base.archivesBaseName}" }
-        }
-
-        manifest {
-            attributes("Main-Class": "meteordevelopment.meteorclient.Main")
+    mods {
+        meteor_client {
+            sourceSet sourceSets.main
         }
     }
+}
 
-    java {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-
-        withSourcesJar()
-        withJavadocJar()
-    }
-
-    shadowJar {
-        configurations = [project.configurations.shadow]
-
-        from("LICENSE") {
-            rename { "${it}_${project.base.archivesBaseName}" }
+// Propagate direct and transitive jij libraries into implementation, additionalRuntimeClasspath (dev runs), and jarJar (production JAR)
+def jijExcluded = ["org.slf4j", "com.google.code.gson", "com.google.errorprone", "jsr305", "org.jetbrains", "org.jspecify"]
+["implementation", "additionalRuntimeClasspath", "jarJar"].each { configName ->
+    configurations.named(configName).configure {
+        withDependencies { deps ->
+            configurations.jij.incoming.resolutionResult.allComponents
+                .collect { it.id }
+                .findAll { it instanceof ModuleComponentIdentifier }
+                .each { ModuleComponentIdentifier id ->
+                    def notation = "${id.group}:${id.module}:${id.version}"
+                    if (!jijExcluded.any { notation.contains(it) }) {
+                        def dep = project.dependencies.create(notation) {
+                            transitive = false
+                        }
+                        deps.add(dep)
+                    }
+                }
         }
+    }
+}
 
-        dependencies {
-            exclude {
-                it.moduleGroup == "org.slf4j"
-            }
-        }
+tasks.named("processResources", ProcessResources).configure {
+    def propertyMap = [
+        "version"                : project.version,
+        "devbuild"               : project.findProperty("devbuild") ?: "",
+        "commit"                 : project.findProperty("commit") ?: "",
+        "minecraft_version"      : project.minecraft_version,
+        "minecraft_version_range": project.minecraft_version_range,
+        "neoforge_version"       : project.neoforge_version,
+        "neoforge_version_range" : project.neoforge_version_range,
+        "loader_version_range"   : project.loader_version_range
+    ]
+
+    inputs.properties(propertyMap)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(propertyMap)
+    }
+}
+
+tasks.named("jar", Jar).configure {
+    dependsOn(":launch:classes")
+
+    from("LICENSE") {
+        rename { "${it}_${project.archives_base_name}" }
     }
 
-    remapJar {
-        dependsOn shadowJar
-        inputFile.set(shadowJar.archiveFile)
-    }
+    from(project(":launch").sourceSets.main.output)
 
-    javadoc {
-        options.addStringOption("Xdoclint:none", "-quiet")
-        options.encoding = "UTF-8"
+    manifest {
+        attributes("Main-Class": "meteordevelopment.meteorclient.Main")
     }
+}
 
-    build {
-        dependsOn javadocJar
-    }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.addStringOption("Xdoclint:none", "-quiet")
+    options.encoding = "UTF-8"
 }
 
 publishing {
     publications {
         mavenJava(MavenPublication) {
-            artifactId = "meteor-client"
+            artifactId = "meteor-client-neoforge"
             version = project.hasProperty("devbuild") ? (project.mod_version + "-SNAPSHOT") : project.mod_version
 
             from components.java
-        }
-    }
-
-    repositories {
-        maven {
-            name = "meteor-maven"
-            url = project.hasProperty("devbuild") ? "https://maven.meteordev.org/snapshots" : "https://maven.meteordev.org/releases"
-
-            credentials {
-                username = System.getenv("MAVEN_METEOR_ALIAS")
-                password = System.getenv("MAVEN_METEOR_TOKEN")
-            }
-
-            authentication {
-                basic(BasicAuthentication)
-            }
         }
     }
 }

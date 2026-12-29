@@ -6,10 +6,10 @@
 package meteordevelopment.meteorclient.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fStack;
 import org.lwjgl.BufferUtils;
 
@@ -114,7 +114,7 @@ public class Mesh {
         rendering3D = Utils.rendering3D;
 
         if (rendering3D) {
-            Vec3d camera = mc.gameRenderer.getCamera().getPos();
+            Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
 
             cameraX = camera.x;
             cameraZ = camera.z;
@@ -243,7 +243,7 @@ public class Mesh {
         building = false;
     }
 
-    public void beginRender(MatrixStack matrices) {
+    public void beginRender(PoseStack matrices) {
         GL.saveState();
 
         if (depthTest) GL.enableDepth();
@@ -256,16 +256,16 @@ public class Mesh {
             Matrix4fStack matrixStack = RenderSystem.getModelViewStack();
             matrixStack.pushMatrix();
 
-            if (matrices != null) matrixStack.mul(matrices.peek().getPositionMatrix());
+            if (matrices != null) matrixStack.mul(matrices.last().pose());
 
-            Vec3d cameraPos = mc.gameRenderer.getCamera().getPos();
+            Vec3 cameraPos = mc.gameRenderer.getMainCamera().getPosition();
             matrixStack.translate(0, (float) -cameraPos.y, 0);
         }
 
         beganRendering = true;
     }
 
-    public void render(MatrixStack matrices) {
+    public void render(PoseStack matrices) {
         if (building) end();
 
         if (indicesCount > 0) {

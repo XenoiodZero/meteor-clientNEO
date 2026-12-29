@@ -14,9 +14,9 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.entity.projectile.FishingBobberEntity;
-import net.minecraft.item.Items;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.item.Items;
 
 public class AutoFish extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -105,9 +105,9 @@ public class AutoFish extends Module {
     @EventHandler
     private void onPlaySound(PlaySoundEvent event) {
         SoundInstance p = event.sound;
-        FishingBobberEntity b = mc.player.fishHook;
+        FishingHook b = mc.player.fishing;
 
-        if (p.getId().getPath().equals("entity.fishing_bobber.splash")) {
+        if (p.getLocation().getPath().equals("entity.fishing_bobber.splash")) {
             if (!splashDetectionRangeEnabled.get() || Utils.distance(b.getX(), b.getY(), b.getZ(), p.getX(), p.getY(), p.getZ()) <= splashDetectionRange.get()) {
                 ticksEnabled = true;
                 ticksToRightClick = ticksCatch.get();
@@ -122,7 +122,7 @@ public class AutoFish extends Module {
         if (autoCastCheckTimer <= 0) {
             autoCastCheckTimer = 30;
 
-            if (autoCast.get() && !ticksEnabled && !autoCastEnabled && mc.player.fishHook == null && hasFishingRod()) {
+            if (autoCast.get() && !ticksEnabled && !autoCastEnabled && mc.player.fishing == null && hasFishingRod()) {
                 autoCastTimer = 0;
                 autoCastEnabled = true;
             }
@@ -158,10 +158,10 @@ public class AutoFish extends Module {
 
     @EventHandler
     private void onKey(KeyEvent event) {
-        if (mc.options.useKey.isPressed()) ticksEnabled = false;
+        if (mc.options.keyUse.isDown()) ticksEnabled = false;
     }
 
     private boolean hasFishingRod() {
-        return InvUtils.swap(InvUtils.findInHotbar(itemStack -> itemStack.getItem() == Items.FISHING_ROD && (!antiBreak.get() || itemStack.getDamage() < itemStack.getMaxDamage() - 1)).slot(), false);
+        return InvUtils.swap(InvUtils.findInHotbar(itemStack -> itemStack.getItem() == Items.FISHING_ROD && (!antiBreak.get() || itemStack.getDamageValue() < itemStack.getMaxDamage() - 1)).slot(), false);
     }
 }

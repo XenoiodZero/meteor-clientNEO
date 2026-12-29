@@ -6,12 +6,12 @@
 package meteordevelopment.meteorclient.utils.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.Zoom;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Vector3d;
@@ -38,11 +38,11 @@ public class NametagUtils {
         model.set(modelView);
         NametagUtils.projection.set(RenderSystem.getProjectionMatrix());
 
-        Utils.set(camera, mc.gameRenderer.getCamera().getPos());
+        Utils.set(camera, mc.gameRenderer.getMainCamera().getPosition());
         cameraNegated.set(camera);
         cameraNegated.negate();
 
-        windowScale = mc.getWindow().calculateScaleFactor(1, false);
+        windowScale = mc.getWindow().calculateScale(1, false);
     }
 
     public static boolean to2D(Vector3d pos, double scale) {
@@ -70,17 +70,17 @@ public class NametagUtils {
         if (behind && !allowBehind) return false;
 
         toScreen(pmMat4);
-        double x = pmMat4.x * mc.getWindow().getFramebufferWidth();
-        double y = pmMat4.y * mc.getWindow().getFramebufferHeight();
+        double x = pmMat4.x * mc.getWindow().getWidth();
+        double y = pmMat4.y * mc.getWindow().getHeight();
 
         if (behind) {
-            x = mc.getWindow().getFramebufferWidth() - x;
-            y = mc.getWindow().getFramebufferHeight() - y;
+            x = mc.getWindow().getWidth() - x;
+            y = mc.getWindow().getHeight() - y;
         }
 
         if (Double.isInfinite(x) || Double.isInfinite(y)) return false;
 
-        pos.set(x / windowScale, mc.getWindow().getFramebufferHeight() - y / windowScale, allowBehind ? pmMat4.w : pmMat4.z);
+        pos.set(x / windowScale, mc.getWindow().getHeight() - y / windowScale, allowBehind ? pmMat4.w : pmMat4.z);
         return true;
     }
 
@@ -89,11 +89,11 @@ public class NametagUtils {
         begin(matrices, pos);
     }
 
-    public static void begin(Vector3d pos, DrawContext drawContext) {
+    public static void begin(Vector3d pos, GuiGraphics drawContext) {
         begin(pos);
 
-        MatrixStack matrices = drawContext.getMatrices();
-        matrices.push();
+        PoseStack matrices = drawContext.pose();
+        matrices.pushPose();
         matrices.translate((float) pos.x, (float) pos.y, 0);
         matrices.scale((float) scale, (float) scale, 1);
     }
@@ -108,14 +108,14 @@ public class NametagUtils {
         RenderSystem.getModelViewStack().popMatrix();
     }
 
-    public static void end(DrawContext drawContext) {
+    public static void end(GuiGraphics drawContext) {
         end();
-        drawContext.getMatrices().pop();
+        drawContext.pose().popPose();
     }
 
     private static double getScale(Vector3d pos) {
         double dist = camera.distance(pos);
-        return MathHelper.clamp(1 - dist * 0.01, 0.5, Integer.MAX_VALUE);
+        return Mth.clamp(1 - dist * 0.01, 0.5, Integer.MAX_VALUE);
     }
 
     private static void toScreen(Vector4f vec) {

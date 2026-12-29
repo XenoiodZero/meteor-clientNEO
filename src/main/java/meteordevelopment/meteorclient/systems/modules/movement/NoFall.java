@@ -25,18 +25,17 @@ import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.RaycastContext;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import java.util.function.Predicate;
 
 public class NoFall extends Module {
@@ -104,15 +103,15 @@ public class NoFall extends Module {
 
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
-        if (mc.player.getAbilities().creativeMode
-            || !(event.packet instanceof PlayerMoveC2SPacket)
+        if (mc.player.getAbilities().instabuild
+            || !(event.packet instanceof ServerboundMovePlayerPacket)
             || mode.get() != Mode.Packet
             || ((IPlayerMoveC2SPacket) event.packet).getTag() == 1337) return;
 
 
         if (!Modules.get().isActive(Flight.class)) {
             if (mc.player.isFallFlying()) return;
-            if (mc.player.getVelocity().y > -0.5) return;
+            if (mc.player.getDeltaMovement().y > -0.5) return;
             ((PlayerMoveC2SPacketAccessor) event.packet).setOnGround(true);
         } else {
             ((PlayerMoveC2SPacketAccessor) event.packet).setOnGround(true);
@@ -126,7 +125,7 @@ public class NoFall extends Module {
             timer = 0;
         }
 
-        if (mc.player.getAbilities().creativeMode) return;
+        if (mc.player.getAbilities().instabuild) return;
 
         // Airplace mode
         if (mode.get() == Mode.AirPlace) {
@@ -136,19 +135,19 @@ public class NoFall extends Module {
             // Center and place block
             if (anchor.get()) PlayerUtils.centerPlayer();
 
-            Rotations.rotate(mc.player.getYaw(), 90, Integer.MAX_VALUE, () -> {
-                double preY = mc.player.getVelocity().y;
-                ((IVec3d) mc.player.getVelocity()).setY(0);
+            Rotations.rotate(mc.player.getYRot(), 90, Integer.MAX_VALUE, () -> {
+                double preY = mc.player.getDeltaMovement().y;
+                ((IVec3d) mc.player.getDeltaMovement()).setY(0);
 
-                BlockUtils.place(mc.player.getBlockPos().down(), InvUtils.findInHotbar(itemStack -> itemStack.getItem() instanceof BlockItem), false, 0, true);
+                BlockUtils.place(mc.player.blockPosition().below(), InvUtils.findInHotbar(itemStack -> itemStack.getItem() instanceof BlockItem), false, 0, true);
 
-                ((IVec3d) mc.player.getVelocity()).setY(preY);
+                ((IVec3d) mc.player.getDeltaMovement()).setY(preY);
             });
         }
 
         // Bucket mode
         else if (mode.get() == Mode.Place) {
-            PlacedItem placedItem1 = mc.world.getDimension().ultrawarm() && placedItem.get() == PlacedItem.Bucket ? PlacedItem.PowderSnow : placedItem.get();
+            PlacedItem placedItem1 = mc.level.dimensionType().ultraWarm() && placedItem.get() == PlacedItem.Bucket ? PlacedItem.PowderSnow : placedItem.get();
             if (mc.player.fallDistance > 3 && !EntityUtils.isAboveWater(mc.player)) {
                 Item item = placedItem1.item;
 
@@ -160,11 +159,11 @@ public class NoFall extends Module {
                 if (anchor.get()) PlayerUtils.centerPlayer();
 
                 // Check if there is a block within 5 blocks
-                BlockHitResult result = mc.world.raycast(new RaycastContext(mc.player.getPos(), mc.player.getPos().subtract(0, 5, 0), RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mc.player));
+                BlockHitResult result = mc.level.clip(new ClipContext(mc.player.position(), mc.player.position().subtract(0, 5, 0), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
 
                 // Place
                 if (result != null && result.getType() == HitResult.Type.BLOCK) {
-                    targetPos = result.getBlockPos().up();
+                    targetPos = result.getBlockPos().above();
                     if (placedItem1 == PlacedItem.Bucket)
                         useItem(findItemResult, true, targetPos, true);
                     else {
@@ -176,10 +175,10 @@ public class NoFall extends Module {
             // Remove placed
             if (placedWater) {
                 timer++;
-                if (mc.player.getBlockStateAtPos().getBlock() == placedItem1.block) {
+                if (mc.player.getInBlockState().getBlock() == placedItem1.block) {
                     useItem(InvUtils.findInHotbar(Items.BUCKET), false, targetPos, true);
-                } else if (mc.world.getBlockState(mc.player.getBlockPos().down()).getBlock() == Blocks.POWDER_SNOW && mc.player.fallDistance==0 && placedItem1.block==Blocks.POWDER_SNOW){ //check if the powder snow block is still there and the player is on the ground
-                    useItem(InvUtils.findInHotbar(Items.BUCKET), false, targetPos.down(), true);
+                } else if (mc.level.getBlockState(mc.player.blockPosition().below()).getBlock() == Blocks.POWDER_SNOW && mc.player.fallDistance==0 && placedItem1.block==Blocks.POWDER_SNOW){ //check if the powder snow block is still there and the player is on the ground
+                    useItem(InvUtils.findInHotbar(Items.BUCKET), false, targetPos.below(), true);
                 }
             }
         }
@@ -195,10 +194,10 @@ public class NoFall extends Module {
         if (interactItem) {
             Rotations.rotate(Rotations.getYaw(blockPos), Rotations.getPitch(blockPos), 10, true, () -> {
                 if (item.isOffhand()) {
-                    mc.interactionManager.interactItem(mc.player, Hand.OFF_HAND);
+                    mc.gameMode.useItem(mc.player, InteractionHand.OFF_HAND);
                 } else {
                     InvUtils.swap(item.slot(), true);
-                    mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+                    mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
                     InvUtils.swapBack();
                 }
             });

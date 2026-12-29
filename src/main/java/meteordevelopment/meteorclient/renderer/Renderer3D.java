@@ -5,11 +5,11 @@
 
 package meteordevelopment.meteorclient.renderer;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.world.Dir;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
 
 public class Renderer3D {
     public final Mesh lines = new ShaderMesh(Shaders.POS_COLOR, DrawMode.Lines, Mesh.Attrib.Vec3, Mesh.Attrib.Color);
@@ -25,7 +25,7 @@ public class Renderer3D {
         triangles.end();
     }
 
-    public void render(MatrixStack matrices) {
+    public void render(PoseStack matrices) {
         lines.render(matrices);
         triangles.render(matrices);
     }
@@ -213,7 +213,7 @@ public class Renderer3D {
         if (mode.sides()) boxSides(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1, sideColor, excludeDir);
     }
 
-    public void box(Box box, Color sideColor, Color lineColor, ShapeMode mode, int excludeDir) {
+    public void box(AABB box, Color sideColor, Color lineColor, ShapeMode mode, int excludeDir) {
         if (mode.lines()) boxLines(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, lineColor, excludeDir);
         if (mode.sides()) boxSides(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, sideColor, excludeDir);
     }

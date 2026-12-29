@@ -6,18 +6,17 @@
 package meteordevelopment.meteorclient.addons;
 
 import meteordevelopment.meteorclient.MeteorClient;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
-import net.fabricmc.loader.api.metadata.ModMetadata;
-import net.fabricmc.loader.api.metadata.Person;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforgespi.language.IModInfo;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 public class AddonManager {
     public static final List<MeteorAddon> ADDONS = new ArrayList<>();
 
     public static void init() {
+        Set<Class<?>> registeredClasses = new HashSet<>();
+
         // Meteor pseudo addon
         {
             MeteorClient.ADDON = new MeteorAddon() {
@@ -41,52 +40,103 @@ public class AddonManager {
 
                 @Override
                 public String getCommit() {
-                    String commit = MeteorClient.MOD_META.getCustomValue(MeteorClient.MOD_ID + ":commit").getAsString();
-                    return commit.isEmpty() ? null : commit;
+                    return MeteorClient.COMMIT.isEmpty() ? null : MeteorClient.COMMIT;
                 }
             };
 
-            ModMetadata metadata = FabricLoader.getInstance().getModContainer(MeteorClient.MOD_ID).get().getMetadata();
+            MeteorClient.ADDON.name = MeteorClient.NAME;
+            MeteorClient.ADDON.authors = extractAuthors(MeteorClient.MOD_META, new String[]{"MineGame159", "squidoodly", "seasnail"});
 
-            MeteorClient.ADDON.name = metadata.getName();
-            MeteorClient.ADDON.authors = new String[metadata.getAuthors().size()];
-            if (metadata.containsCustomValue(MeteorClient.MOD_ID + ":color")) {
-                MeteorClient.ADDON.color.parse(metadata.getCustomValue(MeteorClient.MOD_ID + ":color").getAsString());
-            }
-
-            int i = 0;
-            for (Person author : metadata.getAuthors()) {
-                MeteorClient.ADDON.authors[i++] = author.getName();
+            if (MeteorClient.MOD_META != null && MeteorClient.MOD_META.getModProperties().get("color") instanceof String col) {
+                MeteorClient.ADDON.color.parse(col);
+            } else {
+                MeteorClient.ADDON.color.parse("145,61,226");
             }
 
             ADDONS.add(MeteorClient.ADDON);
+            registeredClasses.add(MeteorClient.ADDON.getClass());
         }
 
-        // Addons
-        for (EntrypointContainer<MeteorAddon> entrypoint : FabricLoader.getInstance().getEntrypointContainers("meteor", MeteorAddon.class)) {
-            ModMetadata metadata = entrypoint.getProvider().getMetadata();
-            MeteorAddon addon;
-            try {
-                addon = entrypoint.getEntrypoint();
-            } catch (Throwable throwable) {
-                throw new RuntimeException("Exception during addon init \"%s\".".formatted(metadata.getName()), throwable);
+        // 1. Discover NeoForge addons declaring [modproperties.meteor_client] (or [modproperties."meteor-client"]) in neoforge.mods.toml
+        for (IModInfo modInfo : ModList.get().getMods()) {
+            if (MeteorClient.MOD_ID.equals(modInfo.getModId())) continue;
+
+            Map<String, Object> modProps = modInfo.getModProperties();
+            Object meteorBlock = modProps.get(MeteorClient.MOD_ID);
+            if (meteorBlock == null) meteorBlock = modProps.get(MeteorClient.RESOURCE_ID);
+
+            List<String> entrypointClasses = new ArrayList<>();
+            String customColor = null;
+
+            if (meteorBlock instanceof Map<?, ?> subMap) {
+                Object ep = subMap.get("entrypoints");
+                if (ep == null) ep = subMap.get("entrypoint");
+                collectStrings(ep, entrypointClasses);
+
+                if (subMap.get("color") instanceof String c) customColor = c;
+            } else if (modProps.get("meteor_entrypoint") instanceof String epStr) {
+                entrypointClasses.add(epStr);
+                if (modProps.get("meteor_color") instanceof String c) customColor = c;
             }
 
-            addon.name = metadata.getName();
-
-            if (metadata.getAuthors().isEmpty()) throw new RuntimeException("Addon \"%s\" requires at least 1 author to be defined in it's fabric.mod.json. See https://fabricmc.net/wiki/documentation:fabric_mod_json_spec".formatted(addon.name));
-            addon.authors = new String[metadata.getAuthors().size()];
-
-            if (metadata.containsCustomValue(MeteorClient.MOD_ID + ":color")) {
-                addon.color.parse(metadata.getCustomValue(MeteorClient.MOD_ID + ":color").getAsString());
+            for (String className : entrypointClasses) {
+                MeteorAddon addon = instantiateAddon(className, modInfo.getDisplayName());
+                if (registeredClasses.add(addon.getClass())) {
+                    populateMetadata(addon, modInfo, customColor);
+                    ADDONS.add(addon);
+                }
             }
+        }
 
-            int i = 0;
-            for (Person author : metadata.getAuthors()) {
-                addon.authors[i++] = author.getName();
-            }
-
+        // 2. Discover addons registered via standard Java ServiceLoader (META-INF/services/meteordevelopment.meteorclient.addons.MeteorAddon)
+        ServiceLoader<MeteorAddon> loader = ServiceLoader.load(MeteorAddon.class, Thread.currentThread().getContextClassLoader());
+        for (MeteorAddon addon : loader) {
+            if (!registeredClasses.add(addon.getClass())) continue;
+            if (addon.name == null || addon.name.isBlank()) addon.name = addon.getClass().getSimpleName();
+            if (addon.authors == null || addon.authors.length == 0) addon.authors = new String[]{"Unknown"};
             ADDONS.add(addon);
         }
+    }
+
+    private static void collectStrings(Object value, List<String> target) {
+        if (value instanceof String s && !s.isBlank()) {
+            target.add(s.trim());
+        } else if (value instanceof Collection<?> col) {
+            for (Object item : col) {
+                if (item instanceof String s && !s.isBlank()) target.add(s.trim());
+            }
+        }
+    }
+
+    private static MeteorAddon instantiateAddon(String className, String modName) {
+        try {
+            Class<?> clazz = Class.forName(className, true, Thread.currentThread().getContextClassLoader());
+            return (MeteorAddon) clazz.getDeclaredConstructor().newInstance();
+        } catch (Throwable throwable) {
+            throw new RuntimeException("Exception during addon init \"%s\" (%s).".formatted(modName, className), throwable);
+        }
+    }
+
+    private static void populateMetadata(MeteorAddon addon, IModInfo modInfo, String customColor) {
+        addon.name = modInfo.getDisplayName();
+        addon.authors = extractAuthors(modInfo, null);
+        if (addon.authors == null || addon.authors.length == 0) {
+            throw new RuntimeException("Addon \"%s\" requires at least 1 author to be defined in its neoforge.mods.toml.".formatted(addon.name));
+        }
+        if (customColor != null && !customColor.isBlank()) {
+            addon.color.parse(customColor);
+        }
+    }
+
+    private static String[] extractAuthors(IModInfo modInfo, String[] fallback) {
+        if (modInfo == null) return fallback;
+        Optional<String> authorsOpt = modInfo.getConfig().getConfigElement("authors");
+        if (authorsOpt.isPresent() && !authorsOpt.get().isBlank()) {
+            return Arrays.stream(authorsOpt.get().split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toArray(String[]::new);
+        }
+        return fallback;
     }
 }

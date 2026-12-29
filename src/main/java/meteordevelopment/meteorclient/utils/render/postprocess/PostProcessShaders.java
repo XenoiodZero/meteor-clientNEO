@@ -1,7 +1,7 @@
 package meteordevelopment.meteorclient.utils.render.postprocess;
 
 import meteordevelopment.meteorclient.utils.PreInit;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.renderer.MultiBufferSource;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -41,7 +41,7 @@ public class PostProcessShaders {
         STORAGE_OUTLINE.onResized(width, height);
     }
 
-    public static boolean isCustom(VertexConsumerProvider vcp) {
+    public static boolean isCustom(MultiBufferSource vcp) {
         return vcp == CHAMS.vertexConsumerProvider || vcp == ENTITY_OUTLINE.vertexConsumerProvider;
     }
 }

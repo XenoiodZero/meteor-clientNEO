@@ -21,9 +21,9 @@ public class PacketInflaterTransformer extends AsmTransformer {
     private final MethodInfo decodeMethod;
 
     public PacketInflaterTransformer() {
-        super(mapClassName("net/minecraft/class_2532"));
+        super(mapClassName("net/minecraft/network/CompressionDecoder"));
 
-        decodeMethod = new MethodInfo("net/minecraft/class_2532", "decode", new Descriptor("Lio/netty/channel/ChannelHandlerContext;", "Lio/netty/buffer/ByteBuf;", "Ljava/util/List;", "V"), true);
+        decodeMethod = new MethodInfo("net/minecraft/network/CompressionDecoder", "decode", new Descriptor("Lio/netty/channel/ChannelHandlerContext;", "Lio/netty/buffer/ByteBuf;", "Ljava/util/List;", "V"), false);
     }
 
     @Override

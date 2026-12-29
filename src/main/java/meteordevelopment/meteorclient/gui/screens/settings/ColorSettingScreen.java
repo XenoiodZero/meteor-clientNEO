@@ -18,7 +18,7 @@ import meteordevelopment.meteorclient.gui.widgets.pressable.WCheckbox;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -48,13 +48,13 @@ public class ColorSettingScreen extends WindowScreen {
     @Override
     public boolean toClipboard() {
         String color = setting.get().toString().replace(" ", ",");
-        mc.keyboard.setClipboard(color);
-        return mc.keyboard.getClipboard().equals(color);
+        mc.keyboardHandler.setClipboard(color);
+        return mc.keyboardHandler.getClipboard().equals(color);
     }
 
     @Override
     public boolean fromClipboard() {
-        String clipboard = mc.keyboard.getClipboard().trim();
+        String clipboard = mc.keyboardHandler.getClipboard().trim();
         SettingColor parsed;
 
         if ((parsed = parseRGBA(clipboard)) != null) {
@@ -150,7 +150,7 @@ public class ColorSettingScreen extends WindowScreen {
         WHorizontalList bottomList = add(theme.horizontalList()).expandX().widget();
 
         WButton backButton = bottomList.add(theme.button("Back")).expandX().widget();
-        backButton.action = this::close;
+        backButton.action = this::onClose;
 
         WButton resetButton = bottomList.add(theme.button(GuiRenderer.RESET)).widget();
         resetButton.action = () -> {
@@ -565,7 +565,7 @@ public class ColorSettingScreen extends WindowScreen {
             if (dragging) {
                 if (mouseX >= this.x && mouseX <= this.x + width) {
                     handleX += mouseX - lastMouseX;
-                    handleX = MathHelper.clamp(handleX, 0, width);
+                    handleX = Mth.clamp(handleX, 0, width);
                 } else {
                     if (handleX > 0 && mouseX < this.x) handleX = 0;
                     else if (handleX < width && mouseX > this.x + width) handleX = width;

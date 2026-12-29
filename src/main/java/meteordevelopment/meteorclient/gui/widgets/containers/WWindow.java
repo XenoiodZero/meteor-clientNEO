@@ -10,8 +10,7 @@ import meteordevelopment.meteorclient.gui.utils.Cell;
 import meteordevelopment.meteorclient.gui.utils.WindowConfig;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WTriangle;
-import net.minecraft.util.math.MathHelper;
-
+import net.minecraft.util.Mth;
 import java.util.function.Consumer;
 
 import static meteordevelopment.meteorclient.utils.Utils.getWindowHeight;
@@ -236,7 +235,7 @@ public abstract class WWindow extends WVerticalList {
         @Override
         public boolean render(GuiRenderer renderer, double mouseX, double mouseY, double delta) {
             animProgress += (expanded ? 1 : -1) * delta * 14;
-            animProgress = MathHelper.clamp(animProgress, 0, 1);
+            animProgress = Mth.clamp(animProgress, 0, 1);
 
             triangle.rotation = (1 - animProgress) * -90;
 

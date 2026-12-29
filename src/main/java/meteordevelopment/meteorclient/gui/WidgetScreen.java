@@ -17,13 +17,11 @@ import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.CursorStyle;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -34,6 +32,8 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 import static meteordevelopment.meteorclient.utils.Utils.getWindowHeight;
 import static meteordevelopment.meteorclient.utils.Utils.getWindowWidth;
 import static org.lwjgl.glfw.GLFW.*;
+
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public abstract class WidgetScreen extends Screen {
     private static final GuiRenderer RENDERER = new GuiRenderer();
@@ -61,9 +61,9 @@ public abstract class WidgetScreen extends Screen {
     protected boolean firstInit = true;
 
     public WidgetScreen(GuiTheme theme, String title) {
-        super(Text.literal(title));
+        super(Component.literal(title));
 
-        this.parent = mc.currentScreen;
+        this.parent = mc.screen;
         this.root = new WFullScreenRoot();
         this.theme = theme;
 
@@ -118,7 +118,7 @@ public abstract class WidgetScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (locked) return false;
 
-        double s = mc.getWindow().getScaleFactor();
+        double s = mc.getWindow().getGuiScale();
         mouseX *= s;
         mouseY *= s;
 
@@ -129,7 +129,7 @@ public abstract class WidgetScreen extends Screen {
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (locked) return false;
 
-        double s = mc.getWindow().getScaleFactor();
+        double s = mc.getWindow().getGuiScale();
         mouseX *= s;
         mouseY *= s;
 
@@ -140,7 +140,7 @@ public abstract class WidgetScreen extends Screen {
     public void mouseMoved(double mouseX, double mouseY) {
         if (locked) return;
 
-        double s = mc.getWindow().getScaleFactor();
+        double s = mc.getWindow().getGuiScale();
         mouseX *= s;
         mouseY *= s;
 
@@ -215,7 +215,7 @@ public abstract class WidgetScreen extends Screen {
             return true;
         }
 
-        boolean control = MinecraftClient.IS_SYSTEM_MAC ? modifiers == GLFW_MOD_SUPER : modifiers == GLFW_MOD_CONTROL;
+        boolean control = Minecraft.ON_OSX ? modifiers == GLFW_MOD_SUPER : modifiers == GLFW_MOD_CONTROL;
 
         if (control && keyCode == GLFW_KEY_C && toClipboard()) {
             return true;
@@ -244,15 +244,15 @@ public abstract class WidgetScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         if (!Utils.canUpdate()) renderBackground(context, mouseX, mouseY, delta);
 
-        double s = mc.getWindow().getScaleFactor();
+        double s = mc.getWindow().getGuiScale();
         mouseX *= s;
         mouseY *= s;
 
         animProgress += delta / 20 * 14;
-        animProgress = MathHelper.clamp(animProgress, 0, 1);
+        animProgress = Mth.clamp(animProgress, 0, 1);
 
         GuiKeyEvents.canUseKeys = true;
 
@@ -273,7 +273,7 @@ public abstract class WidgetScreen extends Screen {
         boolean tooltip = RENDERER.renderTooltip(context, mouseX, mouseY, delta / 20);
 
         if (debug) {
-            MatrixStack matrices = context.getMatrices();
+            PoseStack matrices = context.pose();
 
             DEBUG_RENDERER.render(root, matrices);
             if (tooltip) DEBUG_RENDERER.render(RENDERER.tooltipWidget, matrices);
@@ -291,16 +291,16 @@ public abstract class WidgetScreen extends Screen {
         }
     }
 
-    protected void onRenderBefore(DrawContext drawContext, float delta) {}
+    protected void onRenderBefore(GuiGraphics drawContext, float delta) {}
 
     @Override
-    public void resize(MinecraftClient client, int width, int height) {
+    public void resize(Minecraft client, int width, int height) {
         super.resize(client, width, height);
         root.invalidate();
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         if (!locked || lockedAllowClose) {
             boolean preOnClose = onClose;
             onClose = true;
@@ -363,7 +363,7 @@ public abstract class WidgetScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 
@@ -401,7 +401,7 @@ public abstract class WidgetScreen extends Screen {
                 calculateWidgetPositions();
 
                 valid = true;
-                mouseMoved(mc.mouse.getX(), mc.mouse.getY(), mc.mouse.getX(), mc.mouse.getY());
+                mouseMoved(mc.mouseHandler.xpos(), mc.mouseHandler.ypos(), mc.mouseHandler.xpos(), mc.mouseHandler.ypos());
             }
 
             return super.render(renderer, mouseX, mouseY, delta);

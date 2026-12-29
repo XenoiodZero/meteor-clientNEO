@@ -20,11 +20,10 @@ import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -135,7 +134,7 @@ public class AutoTrap extends Module {
     );
 
     private final List<BlockPos> placePositions = new ArrayList<>();
-    private PlayerEntity target;
+    private Player target;
     private boolean placed;
     private int timer;
 
@@ -210,42 +209,42 @@ public class AutoTrap extends Module {
         }
     }
 
-    private void fillPlaceArray(PlayerEntity target) {
+    private void fillPlaceArray(Player target) {
         placePositions.clear();
-        BlockPos targetPos = target.getBlockPos();
+        BlockPos targetPos = target.blockPosition();
 
         switch (topPlacement.get()) {
             case Full -> {
-                add(targetPos.add(0, 2, 0));
-                add(targetPos.add(1, 1, 0));
-                add(targetPos.add(-1, 1, 0));
-                add(targetPos.add(0, 1, 1));
-                add(targetPos.add(0, 1, -1));
+                add(targetPos.offset(0, 2, 0));
+                add(targetPos.offset(1, 1, 0));
+                add(targetPos.offset(-1, 1, 0));
+                add(targetPos.offset(0, 1, 1));
+                add(targetPos.offset(0, 1, -1));
             }
             case Face -> {
-                add(targetPos.add(1, 1, 0));
-                add(targetPos.add(-1, 1, 0));
-                add(targetPos.add(0, 1, 1));
-                add(targetPos.add(0, 1, -1));
+                add(targetPos.offset(1, 1, 0));
+                add(targetPos.offset(-1, 1, 0));
+                add(targetPos.offset(0, 1, 1));
+                add(targetPos.offset(0, 1, -1));
             }
-            case Top -> add(targetPos.add(0, 2, 0));
+            case Top -> add(targetPos.offset(0, 2, 0));
         }
 
         switch (bottomPlacement.get()) {
             case Platform -> {
-                add(targetPos.add(0, -1, 0));
-                add(targetPos.add(1, -1, 0));
-                add(targetPos.add(-1, -1, 0));
-                add(targetPos.add(0, -1, 1));
-                add(targetPos.add(0, -1, -1));
+                add(targetPos.offset(0, -1, 0));
+                add(targetPos.offset(1, -1, 0));
+                add(targetPos.offset(-1, -1, 0));
+                add(targetPos.offset(0, -1, 1));
+                add(targetPos.offset(0, -1, -1));
             }
             case Full -> {
-                add(targetPos.add(1, 0, 0));
-                add(targetPos.add(-1, 0, 0));
-                add(targetPos.add(0, 0, -1));
-                add(targetPos.add(0, 0, 1));
+                add(targetPos.offset(1, 0, 0));
+                add(targetPos.offset(-1, 0, 0));
+                add(targetPos.offset(0, 0, -1));
+                add(targetPos.offset(0, 0, 1));
             }
-            case Single -> add(targetPos.add(0, -1, 0));
+            case Single -> add(targetPos.offset(0, -1, 0));
         }
     }
 

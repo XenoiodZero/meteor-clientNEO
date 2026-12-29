@@ -7,19 +7,19 @@ package meteordevelopment.meteorclient.utils.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.client.toast.Toast;
-import net.minecraft.client.toast.ToastManager;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.toasts.Toast;
+import net.minecraft.client.gui.components.toasts.ToastComponent;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,50 +28,50 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 public class MeteorToast implements Toast {
     public static final int TITLE_COLOR = Color.fromRGBA(145, 61, 226, 255);
     public static final int TEXT_COLOR = Color.fromRGBA(220, 220, 220, 255);
-    private static final Identifier TEXTURE = Identifier.of("textures/gui/sprites/toast/advancement.png");
+    private static final ResourceLocation TEXTURE = ResourceLocation.parse("textures/gui/sprites/toast/advancement.png");
 
     private ItemStack icon;
-    private Text title, text;
+    private Component title, text;
     private boolean justUpdated = true, playedSound;
     private long start, duration;
 
     public MeteorToast(@Nullable Item item, @NotNull String title, @Nullable String text, long duration) {
-        this.icon = item != null ? item.getDefaultStack() : null;
-        this.title = Text.literal(title).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TITLE_COLOR)));
-        this.text = text != null ? Text.literal(text).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TEXT_COLOR))) : null;
+        this.icon = item != null ? item.getDefaultInstance() : null;
+        this.title = Component.literal(title).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TITLE_COLOR)));
+        this.text = text != null ? Component.literal(text).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TEXT_COLOR))) : null;
         this.duration = duration;
     }
 
     public MeteorToast(@Nullable Item item, @NotNull String title, @Nullable String text) {
-        this.icon = item != null ? item.getDefaultStack() : null;
-        this.title = Text.literal(title).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TITLE_COLOR)));
-        this.text = text != null ? Text.literal(text).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TEXT_COLOR))) : null;
+        this.icon = item != null ? item.getDefaultInstance() : null;
+        this.title = Component.literal(title).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TITLE_COLOR)));
+        this.text = text != null ? Component.literal(text).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TEXT_COLOR))) : null;
         this.duration = 6000;
     }
 
     @Override
-    public Visibility draw(DrawContext context, ToastManager toastManager, long currentTime) {
+    public Visibility render(GuiGraphics context, ToastComponent toastManager, long currentTime) {
         if (justUpdated) {
             start = currentTime;
             justUpdated = false;
         }
 
-        RenderSystem.setShader(GameRenderer::getPositionTexProgram);
+        RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(1, 1, 1, 1);
 
-        context.drawTexture(TEXTURE, 0, 0, 0, 0, getWidth(), getHeight());
+        context.blit(TEXTURE, 0, 0, 0, 0, width(), height());
 
         int x = icon != null ? 28 : 12;
         int titleY = 12;
 
         if (text != null) {
-            context.drawText(mc.textRenderer, title, x, 18, TITLE_COLOR, false);
+            context.drawString(mc.font, title, x, 18, TITLE_COLOR, false);
             titleY = 7;
         }
 
-        context.drawText(mc.textRenderer, title, x, titleY, TITLE_COLOR, false);
+        context.drawString(mc.font, title, x, titleY, TITLE_COLOR, false);
 
-        if (icon != null) context.drawItem(icon, 8, 8);
+        if (icon != null) context.renderItem(icon, 8, 8);
 
         if (!playedSound) {
             mc.getSoundManager().play(getSound());
@@ -82,17 +82,17 @@ public class MeteorToast implements Toast {
     }
 
     public void setIcon(@Nullable Item item) {
-        this.icon = item != null ? item.getDefaultStack() : null;
+        this.icon = item != null ? item.getDefaultInstance() : null;
         justUpdated = true;
     }
 
     public void setTitle(@NotNull String title) {
-        this.title = Text.literal(title).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TITLE_COLOR)));
+        this.title = Component.literal(title).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TITLE_COLOR)));
         justUpdated = true;
     }
 
     public void setText(@Nullable String text) {
-        this.text = text != null ? Text.literal(text).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TEXT_COLOR))) : null;
+        this.text = text != null ? Component.literal(text).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(TEXT_COLOR))) : null;
         justUpdated = true;
     }
 
@@ -103,6 +103,6 @@ public class MeteorToast implements Toast {
 
     // Addons: @Override this method in a subclass if you want a different sound
     public SoundInstance getSound() {
-        return PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(), 1.2f, 1);
+        return SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f, 1);
     }
 }

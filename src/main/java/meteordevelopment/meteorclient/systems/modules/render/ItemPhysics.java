@@ -5,6 +5,8 @@
 
 package meteordevelopment.meteorclient.systems.modules.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import meteordevelopment.meteorclient.events.render.ApplyTransformationEvent;
 import meteordevelopment.meteorclient.events.render.RenderItemEntityEvent;
 import meteordevelopment.meteorclient.mixininterface.IBakedQuad;
@@ -14,19 +16,17 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.item.ItemRenderer;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.BakedQuad;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.minecraft.client.render.model.json.Transformation;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.ItemTransform;
+import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public class ItemPhysics extends Module {
     private static final Direction[] FACES = { null, Direction.UP, Direction.DOWN, Direction.EAST, Direction.NORTH, Direction.SOUTH, Direction.WEST };
@@ -41,7 +41,7 @@ public class ItemPhysics extends Module {
             .build()
     );
 
-    private final Random random = Random.createLocal();
+    private final RandomSource random = RandomSource.createNewThreadLocalInstance();
     private boolean renderingItem;
 
     public ItemPhysics() {
@@ -50,10 +50,10 @@ public class ItemPhysics extends Module {
 
     @EventHandler
     private void onRenderItemEntity(RenderItemEntityEvent event) {
-        MatrixStack matrices = event.matrixStack;
-        matrices.push();
+        PoseStack matrices = event.matrixStack;
+        matrices.pushPose();
 
-        ItemStack itemStack = event.itemEntity.getStack();
+        ItemStack itemStack = event.itemEntity.getItem();
         BakedModel model = getModel(event.itemEntity);
         ModelInfo info = getInfo(model);
 
@@ -65,21 +65,21 @@ public class ItemPhysics extends Module {
         preventZFighting(matrices, event.itemEntity);
 
         if (info.flat) {
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90));
+            matrices.mulPose(Axis.XP.rotationDegrees(90));
             matrices.translate(0, 0, info.offsetZ);
         }
 
         if (randomRotation.get()) {
-            RotationAxis axis = RotationAxis.POSITIVE_Y;
-            if (info.flat) axis = RotationAxis.POSITIVE_Z;
+            Axis axis = Axis.YP;
+            if (info.flat) axis = Axis.ZP;
 
             float degrees = (random.nextFloat() * 2 - 1) * 90;
-            matrices.multiply(axis.rotationDegrees(degrees));
+            matrices.mulPose(axis.rotationDegrees(degrees));
         }
 
         renderItem(event, matrices, itemStack, model, info);
 
-        matrices.pop();
+        matrices.popPose();
         event.cancel();
     }
 
@@ -88,12 +88,12 @@ public class ItemPhysics extends Module {
         if (renderingItem) event.cancel();
     }
 
-    private void renderItem(RenderItemEntityEvent event, MatrixStack matrices, ItemStack itemStack, BakedModel model, ModelInfo info) {
+    private void renderItem(RenderItemEntityEvent event, PoseStack matrices, ItemStack itemStack, BakedModel model, ModelInfo info) {
         renderingItem = true;
         int count = getRenderedCount(itemStack);
 
         for (int i = 0; i < count; i++) {
-            matrices.push();
+            matrices.pushPose();
 
             if (i > 0) {
                 float x = (random.nextFloat() * 2 - 1) * 0.25f;
@@ -101,9 +101,9 @@ public class ItemPhysics extends Module {
                 translate(matrices, info, x, 0, z);
             }
 
-            event.itemRenderer.renderItem(itemStack, ModelTransformationMode.GROUND, false, matrices, event.vertexConsumerProvider, event.light, OverlayTexture.DEFAULT_UV, model);
+            event.itemRenderer.render(itemStack, ItemDisplayContext.GROUND, false, matrices, event.vertexConsumerProvider, event.light, OverlayTexture.NO_OVERLAY, model);
 
-            matrices.pop();
+            matrices.popPose();
 
             float y = Math.max(random.nextFloat() * PIXEL_SIZE, PIXEL_SIZE / 2f);
             translate(matrices, info, 0, y, 0);
@@ -112,7 +112,7 @@ public class ItemPhysics extends Module {
         renderingItem = false;
     }
 
-    private void translate(MatrixStack matrices, ModelInfo info, float x, float y, float z) {
+    private void translate(PoseStack matrices, ModelInfo info, float x, float y, float z) {
         if (info.flat) {
             float temp = y;
             y = z;
@@ -133,8 +133,8 @@ public class ItemPhysics extends Module {
         return i;
     }
 
-    private void applyTransformation(MatrixStack matrices, BakedModel model) {
-        Transformation transformation = model.getTransformation().ground;
+    private void applyTransformation(PoseStack matrices, BakedModel model) {
+        ItemTransform transformation = model.getTransforms().ground;
 
         float prevY = transformation.translation.y;
         transformation.translation.y = 0;
@@ -144,33 +144,33 @@ public class ItemPhysics extends Module {
         transformation.translation.y = prevY;
     }
 
-    private void offsetInWater(MatrixStack matrices, ItemEntity entity) {
-        if (entity.isTouchingWater()) {
+    private void offsetInWater(PoseStack matrices, ItemEntity entity) {
+        if (entity.isInWater()) {
             matrices.translate(0, 0.333f, 0);
         }
     }
 
-    private void preventZFighting(MatrixStack matrices, ItemEntity entity) {
+    private void preventZFighting(PoseStack matrices, ItemEntity entity) {
         float offset = 0.0001f;
 
-        float distance = (float) mc.gameRenderer.getCamera().getPos().distanceTo(entity.getPos());
+        float distance = (float) mc.gameRenderer.getMainCamera().getPosition().distanceTo(entity.position());
         offset = Math.min(offset * Math.max(1, distance), 0.01f); // Ensure distance is at least 1 and that final offset is not bigger than 0.01
 
         matrices.translate(0, offset, 0);
     }
 
     private BakedModel getModel(ItemEntity entity) {
-        ItemStack itemStack = entity.getStack();
+        ItemStack itemStack = entity.getItem();
 
         // Mojang be like
-        if (itemStack.isOf(Items.TRIDENT)) return mc.getItemRenderer().getModels().getModelManager().getModel(ItemRenderer.TRIDENT);
-        if (itemStack.isOf(Items.SPYGLASS)) return mc.getItemRenderer().getModels().getModelManager().getModel(ItemRenderer.SPYGLASS);
+        if (itemStack.is(Items.TRIDENT)) return mc.getItemRenderer().getItemModelShaper().getModelManager().getModel(ItemRenderer.TRIDENT_MODEL);
+        if (itemStack.is(Items.SPYGLASS)) return mc.getItemRenderer().getItemModelShaper().getModelManager().getModel(ItemRenderer.SPYGLASS_MODEL);
 
-        return mc.getItemRenderer().getModel(itemStack, entity.getWorld(), null, entity.getId());
+        return mc.getItemRenderer().getModel(itemStack, entity.level(), null, entity.getId());
     }
 
     private ModelInfo getInfo(BakedModel model) {
-        Random random = Random.createLocal();
+        RandomSource random = RandomSource.createNewThreadLocalInstance();
 
         float minX = Float.MAX_VALUE, maxX = Float.MIN_VALUE;
         float minY = Float.MAX_VALUE, maxY = Float.MIN_VALUE;
@@ -181,7 +181,7 @@ public class ItemPhysics extends Module {
                 IBakedQuad quad = (IBakedQuad) _quad;
 
                 for (int i = 0; i < 4; i++) {
-                    switch (_quad.getFace()) {
+                    switch (_quad.getDirection()) {
                         case DOWN -> minY = Math.min(minY, quad.meteor$getY(i));
                         case UP -> maxY = Math.max(maxY, quad.meteor$getY(i));
                         case NORTH -> minZ = Math.min(minZ, quad.meteor$getZ(i));

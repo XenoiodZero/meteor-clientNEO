@@ -17,17 +17,17 @@ import meteordevelopment.meteorclient.utils.misc.ISerializable;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 
 public abstract class Module implements ISerializable<Module>, Comparable<Module> {
-    protected final MinecraftClient mc;
+    protected final Minecraft mc;
 
     public final Category category;
     public final String name;
@@ -53,7 +53,7 @@ public abstract class Module implements ISerializable<Module>, Comparable<Module
     public Module(Category category, String name, String description, String... aliases) {
         if (name.contains(" ")) MeteorClient.LOG.warn("Module '{}' contains invalid characters in its name making it incompatible with Meteor Client commands.", name);
 
-        this.mc = MinecraftClient.getInstance();
+        this.mc = Minecraft.getInstance();
         this.category = category;
         this.name = name;
         this.title = Utils.nameToTitle(name);
@@ -109,11 +109,11 @@ public abstract class Module implements ISerializable<Module>, Comparable<Module
     public void sendToggledMsg() {
         if (Config.get().chatFeedback.get() && chatFeedback) {
             ChatUtils.forceNextPrefixClass(getClass());
-            ChatUtils.sendMsg(this.hashCode(), Formatting.GRAY, "Toggled (highlight)%s(default) %s(default).", title, isActive() ? Formatting.GREEN + "on" : Formatting.RED + "off");
+            ChatUtils.sendMsg(this.hashCode(), ChatFormatting.GRAY, "Toggled (highlight)%s(default) %s(default).", title, isActive() ? ChatFormatting.GREEN + "on" : ChatFormatting.RED + "off");
         }
     }
 
-    public void info(Text message) {
+    public void info(Component message) {
         ChatUtils.forceNextPrefixClass(getClass());
         ChatUtils.sendMsg(title, message);
     }
@@ -142,9 +142,9 @@ public abstract class Module implements ISerializable<Module>, Comparable<Module
     }
 
     @Override
-    public NbtCompound toTag() {
+    public CompoundTag toTag() {
         if (!serialize) return null;
-        NbtCompound tag = new NbtCompound();
+        CompoundTag tag = new CompoundTag();
 
         tag.putString("name", name);
         tag.put("keybind", keybind.toTag());
@@ -158,7 +158,7 @@ public abstract class Module implements ISerializable<Module>, Comparable<Module
     }
 
     @Override
-    public Module fromTag(NbtCompound tag) {
+    public Module fromTag(CompoundTag tag) {
         // General
         keybind.fromTag(tag.getCompound("keybind"));
         toggleOnBindRelease = tag.getBoolean("toggleOnKeyRelease");
@@ -166,8 +166,8 @@ public abstract class Module implements ISerializable<Module>, Comparable<Module
         favorite = tag.getBoolean("favorite");
 
         // Settings
-        NbtElement settingsTag = tag.get("settings");
-        if (settingsTag instanceof NbtCompound) settings.fromTag((NbtCompound) settingsTag);
+        Tag settingsTag = tag.get("settings");
+        if (settingsTag instanceof CompoundTag) settings.fromTag((CompoundTag) settingsTag);
 
         boolean active = tag.getBoolean("active");
         if (active != isActive()) toggle();

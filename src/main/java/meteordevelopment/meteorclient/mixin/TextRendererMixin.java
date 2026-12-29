@@ -11,9 +11,9 @@ import meteordevelopment.meteorclient.systems.modules.render.NoRender;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(targets = "net.minecraft.client.font.TextRenderer$Drawer")
+@Mixin(targets = "net.minecraft.client.gui.Font$StringRenderOutput")
 public abstract class TextRendererMixin {
-    @ModifyExpressionValue(method = "accept", at = @At(value = "INVOKE", target = "Lnet/minecraft/text/Style;isObfuscated()Z"))
+    @ModifyExpressionValue(method = "accept", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/chat/Style;isObfuscated()Z"))
     private boolean onRenderObfuscatedStyle(boolean original) {
         if (Modules.get() == null || Modules.get().get(NoRender.class) == null) {
             return original;

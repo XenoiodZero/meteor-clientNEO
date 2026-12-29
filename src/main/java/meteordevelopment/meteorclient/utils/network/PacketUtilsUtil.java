@@ -5,9 +5,6 @@
 
 package meteordevelopment.meteorclient.utils.network;
 
-import net.minecraft.network.packet.BundlePacket;
-import net.minecraft.network.packet.BundleSplitterPacket;
-import net.minecraft.network.packet.Packet;
 import org.reflections.Reflections;
 import org.reflections.scanners.Scanners;
 
@@ -16,6 +13,9 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Set;
+import net.minecraft.network.protocol.BundleDelimiterPacket;
+import net.minecraft.network.protocol.BundlePacket;
+import net.minecraft.network.protocol.Packet;
 
 public class PacketUtilsUtil {
     private static final String packetRegistryClass = """
@@ -234,7 +234,7 @@ public class PacketUtilsUtil {
             Set<Class<? extends Packet>> s2cPackets = s2c.getSubTypesOf(Packet.class);
 
             for (Class<? extends Packet> s2cPacket : s2cPackets) {
-                if (s2cPacket == BundlePacket.class || s2cPacket == BundleSplitterPacket.class) continue;
+                if (s2cPacket == BundlePacket.class || s2cPacket == BundleDelimiterPacket.class) continue;
                 String name = s2cPacket.getName();
                 String className = name.substring(name.lastIndexOf('.') + 1).replace('$', '.');
                 String fullName = name.replace('$', '.');

@@ -21,11 +21,10 @@ import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.FoodComponent;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiPredicate;
@@ -52,7 +51,7 @@ public class AutoEat extends Module {
             Items.SPIDER_EYE,
             Items.SUSPICIOUS_STEW
         )
-        .filter(item -> item.getComponents().get(DataComponentTypes.FOOD) != null)
+        .filter(item -> item.components().get(DataComponents.FOOD) != null)
         .build()
     );
 
@@ -123,7 +122,7 @@ public class AutoEat extends Module {
             // If we are eating check if we should still be eating
             if (shouldEat()) {
                 // Check if the item in current slot is not food
-                if (mc.player.getInventory().getStack(slot).get(DataComponentTypes.FOOD) != null) {
+                if (mc.player.getInventory().getItem(slot).get(DataComponents.FOOD) != null) {
                     // If not try finding a new slot
                     int slot = findSlot();
 
@@ -163,7 +162,7 @@ public class AutoEat extends Module {
     }
 
     private void startEating() {
-        prevSlot = mc.player.getInventory().selectedSlot;
+        prevSlot = mc.player.getInventory().selected;
         eat();
 
         // Pause auras
@@ -219,7 +218,7 @@ public class AutoEat extends Module {
     }
 
     private void setPressed(boolean pressed) {
-        mc.options.useKey.setPressed(pressed);
+        mc.options.keyUse.setDown(pressed);
     }
 
     private void changeSlot(int slot) {
@@ -229,7 +228,7 @@ public class AutoEat extends Module {
 
     public boolean shouldEat() {
         boolean health = mc.player.getHealth() <= healthThreshold.get();
-        boolean hunger = mc.player.getHungerManager().getFoodLevel() <= hungerThreshold.get();
+        boolean hunger = mc.player.getFoodData().getFoodLevel() <= hungerThreshold.get();
 
         return thresholdMode.get().test(health, hunger);
     }
@@ -240,8 +239,8 @@ public class AutoEat extends Module {
 
         for (int i = 0; i < 9; i++) {
             // Skip if item isn't food
-            Item item = mc.player.getInventory().getStack(i).getItem();
-            FoodComponent foodComponent = item.getComponents().get(DataComponentTypes.FOOD);
+            Item item = mc.player.getInventory().getItem(i).getItem();
+            FoodProperties foodComponent = item.components().get(DataComponents.FOOD);
             if (foodComponent == null) continue;
 
             // Check if hunger value is better
@@ -256,8 +255,8 @@ public class AutoEat extends Module {
             }
         }
 
-        Item offHandItem = mc.player.getOffHandStack().getItem();
-        if (offHandItem.getComponents().get(DataComponentTypes.FOOD) != null && !blacklist.get().contains(offHandItem) && offHandItem.getComponents().get(DataComponentTypes.FOOD).nutrition() > bestHunger)
+        Item offHandItem = mc.player.getOffhandItem().getItem();
+        if (offHandItem.components().get(DataComponents.FOOD) != null && !blacklist.get().contains(offHandItem) && offHandItem.components().get(DataComponents.FOOD).nutrition() > bestHunger)
             slot = SlotUtils.OFFHAND;
 
         return slot;

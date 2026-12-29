@@ -28,14 +28,14 @@ import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.s2c.play.DeathMessageS2CPacket;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.CameraType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 import org.lwjgl.glfw.GLFW;
 
@@ -112,7 +112,7 @@ public class Freecam extends Module {
     public final Vector3d pos = new Vector3d();
     public final Vector3d prevPos = new Vector3d();
 
-    private Perspective perspective;
+    private CameraType perspective;
     private double speedValue;
 
     public float yaw, pitch;
@@ -129,22 +129,22 @@ public class Freecam extends Module {
 
     @Override
     public void onActivate() {
-        fovScale = mc.options.getFovEffectScale().getValue();
-        bobView = mc.options.getBobView().getValue();
+        fovScale = mc.options.fovEffectScale().get();
+        bobView = mc.options.bobView().get();
         if (staticView.get()) {
-            mc.options.getFovEffectScale().setValue((double)0);
-            mc.options.getBobView().setValue(false);
+            mc.options.fovEffectScale().set((double)0);
+            mc.options.bobView().set(false);
         }
-        yaw = mc.player.getYaw();
-        pitch = mc.player.getPitch();
+        yaw = mc.player.getYRot();
+        pitch = mc.player.getXRot();
 
-        perspective = mc.options.getPerspective();
+        perspective = mc.options.getCameraType();
         speedValue = speed.get();
 
-        Utils.set(pos, mc.gameRenderer.getCamera().getPos());
-        Utils.set(prevPos, mc.gameRenderer.getCamera().getPos());
+        Utils.set(pos, mc.gameRenderer.getMainCamera().getPosition());
+        Utils.set(prevPos, mc.gameRenderer.getMainCamera().getPosition());
 
-        if (mc.options.getPerspective() == Perspective.THIRD_PERSON_FRONT) {
+        if (mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT) {
             yaw += 180;
             pitch *= -1;
         }
@@ -152,24 +152,24 @@ public class Freecam extends Module {
         prevYaw = yaw;
         prevPitch = pitch;
 
-        forward = mc.options.forwardKey.isPressed();
-        backward = mc.options.backKey.isPressed();
-        right = mc.options.rightKey.isPressed();
-        left = mc.options.leftKey.isPressed();
-        up = mc.options.jumpKey.isPressed();
-        down = mc.options.sneakKey.isPressed();
+        forward = mc.options.keyUp.isDown();
+        backward = mc.options.keyDown.isDown();
+        right = mc.options.keyRight.isDown();
+        left = mc.options.keyLeft.isDown();
+        up = mc.options.keyJump.isDown();
+        down = mc.options.keyShift.isDown();
 
         unpress();
-        if (reloadChunks.get()) mc.worldRenderer.reload();
+        if (reloadChunks.get()) mc.levelRenderer.allChanged();
     }
 
     @Override
     public void onDeactivate() {
-        if (reloadChunks.get()) mc.worldRenderer.reload();
-        mc.options.setPerspective(perspective);
+        if (reloadChunks.get()) mc.levelRenderer.allChanged();
+        mc.options.setCameraType(perspective);
         if (staticView.get()) {
-            mc.options.getFovEffectScale().setValue(fovScale);
-            mc.options.getBobView().setValue(bobView);
+            mc.options.fovEffectScale().set(fovScale);
+            mc.options.bobView().set(bobView);
         }
     }
 
@@ -183,44 +183,44 @@ public class Freecam extends Module {
     }
 
     private void unpress() {
-        mc.options.forwardKey.setPressed(false);
-        mc.options.backKey.setPressed(false);
-        mc.options.rightKey.setPressed(false);
-        mc.options.leftKey.setPressed(false);
-        mc.options.jumpKey.setPressed(false);
-        mc.options.sneakKey.setPressed(false);
+        mc.options.keyUp.setDown(false);
+        mc.options.keyDown.setDown(false);
+        mc.options.keyRight.setDown(false);
+        mc.options.keyLeft.setDown(false);
+        mc.options.keyJump.setDown(false);
+        mc.options.keyShift.setDown(false);
     }
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.cameraEntity.isInsideWall()) mc.getCameraEntity().noClip = true;
-        if (!perspective.isFirstPerson()) mc.options.setPerspective(Perspective.FIRST_PERSON);
+        if (mc.cameraEntity.isInWall()) mc.getCameraEntity().noPhysics = true;
+        if (!perspective.isFirstPerson()) mc.options.setCameraType(CameraType.FIRST_PERSON);
 
-        Vec3d forward = Vec3d.fromPolar(0, yaw);
-        Vec3d right = Vec3d.fromPolar(0, yaw + 90);
+        Vec3 forward = Vec3.directionFromRotation(0, yaw);
+        Vec3 right = Vec3.directionFromRotation(0, yaw + 90);
         double velX = 0;
         double velY = 0;
         double velZ = 0;
 
         if (rotate.get()) {
             BlockPos crossHairPos;
-            Vec3d crossHairPosition;
+            Vec3 crossHairPosition;
 
-            if (mc.crosshairTarget instanceof EntityHitResult) {
-                crossHairPos = ((EntityHitResult) mc.crosshairTarget).getEntity().getBlockPos();
+            if (mc.hitResult instanceof EntityHitResult) {
+                crossHairPos = ((EntityHitResult) mc.hitResult).getEntity().blockPosition();
                 Rotations.rotate(Rotations.getYaw(crossHairPos), Rotations.getPitch(crossHairPos), 0, null);
             } else {
-                crossHairPosition = mc.crosshairTarget.getPos();
-                crossHairPos = ((BlockHitResult) mc.crosshairTarget).getBlockPos();
+                crossHairPosition = mc.hitResult.getLocation();
+                crossHairPos = ((BlockHitResult) mc.hitResult).getBlockPos();
 
-                if (!mc.world.getBlockState(crossHairPos).isAir()) {
+                if (!mc.level.getBlockState(crossHairPos).isAir()) {
                     Rotations.rotate(Rotations.getYaw(crossHairPosition), Rotations.getPitch(crossHairPosition), 0, null);
                 }
             }
         }
 
         double s = 0.5;
-        if (mc.options.sprintKey.isPressed()) s = 1;
+        if (mc.options.keySprint.isDown()) s = 1;
 
         boolean a = false;
         if (this.forward) {
@@ -270,29 +270,29 @@ public class Freecam extends Module {
 
         boolean cancel = true;
 
-        if (mc.options.forwardKey.matchesKey(event.key, 0)) {
+        if (mc.options.keyUp.matches(event.key, 0)) {
             forward = event.action != KeyAction.Release;
-            mc.options.forwardKey.setPressed(false);
+            mc.options.keyUp.setDown(false);
         }
-        else if (mc.options.backKey.matchesKey(event.key, 0)) {
+        else if (mc.options.keyDown.matches(event.key, 0)) {
             backward = event.action != KeyAction.Release;
-            mc.options.backKey.setPressed(false);
+            mc.options.keyDown.setDown(false);
         }
-        else if (mc.options.rightKey.matchesKey(event.key, 0)) {
+        else if (mc.options.keyRight.matches(event.key, 0)) {
             right = event.action != KeyAction.Release;
-            mc.options.rightKey.setPressed(false);
+            mc.options.keyRight.setDown(false);
         }
-        else if (mc.options.leftKey.matchesKey(event.key, 0)) {
+        else if (mc.options.keyLeft.matches(event.key, 0)) {
             left = event.action != KeyAction.Release;
-            mc.options.leftKey.setPressed(false);
+            mc.options.keyLeft.setDown(false);
         }
-        else if (mc.options.jumpKey.matchesKey(event.key, 0)) {
+        else if (mc.options.keyJump.matches(event.key, 0)) {
             up = event.action != KeyAction.Release;
-            mc.options.jumpKey.setPressed(false);
+            mc.options.keyJump.setDown(false);
         }
-        else if (mc.options.sneakKey.matchesKey(event.key, 0)) {
+        else if (mc.options.keyShift.matches(event.key, 0)) {
             down = event.action != KeyAction.Release;
-            mc.options.sneakKey.setPressed(false);
+            mc.options.keyShift.setDown(false);
         }
         else {
             cancel = false;
@@ -307,29 +307,29 @@ public class Freecam extends Module {
 
         boolean cancel = true;
 
-        if (mc.options.forwardKey.matchesMouse(event.button)) {
+        if (mc.options.keyUp.matchesMouse(event.button)) {
             forward = event.action != KeyAction.Release;
-            mc.options.forwardKey.setPressed(false);
+            mc.options.keyUp.setDown(false);
         }
-        else if (mc.options.backKey.matchesMouse(event.button)) {
+        else if (mc.options.keyDown.matchesMouse(event.button)) {
             backward = event.action != KeyAction.Release;
-            mc.options.backKey.setPressed(false);
+            mc.options.keyDown.setDown(false);
         }
-        else if (mc.options.rightKey.matchesMouse(event.button)) {
+        else if (mc.options.keyRight.matchesMouse(event.button)) {
             right = event.action != KeyAction.Release;
-            mc.options.rightKey.setPressed(false);
+            mc.options.keyRight.setDown(false);
         }
-        else if (mc.options.leftKey.matchesMouse(event.button)) {
+        else if (mc.options.keyLeft.matchesMouse(event.button)) {
             left = event.action != KeyAction.Release;
-            mc.options.leftKey.setPressed(false);
+            mc.options.keyLeft.setDown(false);
         }
-        else if (mc.options.jumpKey.matchesMouse(event.button)) {
+        else if (mc.options.keyJump.matchesMouse(event.button)) {
             up = event.action != KeyAction.Release;
-            mc.options.jumpKey.setPressed(false);
+            mc.options.keyJump.setDown(false);
         }
-        else if (mc.options.sneakKey.matchesMouse(event.button)) {
+        else if (mc.options.keyShift.matchesMouse(event.button)) {
             down = event.action != KeyAction.Release;
-            mc.options.sneakKey.setPressed(false);
+            mc.options.keyShift.setDown(false);
         }
         else {
             cancel = false;
@@ -340,7 +340,7 @@ public class Freecam extends Module {
 
     @EventHandler(priority = EventPriority.LOW)
     private void onMouseScroll(MouseScrollEvent event) {
-        if (speedScrollSensitivity.get() > 0 && mc.currentScreen == null) {
+        if (speedScrollSensitivity.get() > 0 && mc.screen == null) {
             speedValue += event.value * 0.25 * (speedScrollSensitivity.get() * speedValue);
             if (speedValue < 0.1) speedValue = 0.1;
 
@@ -355,8 +355,8 @@ public class Freecam extends Module {
 
     @EventHandler
     private void onDamage(DamageEvent event) {
-        if (event.entity.getUuid() == null) return;
-        if (!event.entity.getUuid().equals(mc.player.getUuid())) return;
+        if (event.entity.getUUID() == null) return;
+        if (!event.entity.getUUID().equals(mc.player.getUUID())) return;
 
         if (toggleOnDamage.get()) {
             toggle();
@@ -373,8 +373,8 @@ public class Freecam extends Module {
 
     @EventHandler
     private void onPacketReceive(PacketEvent.Receive event)  {
-        if (event.packet instanceof DeathMessageS2CPacket packet) {
-            Entity entity = mc.world.getEntityById(packet.playerId());
+        if (event.packet instanceof ClientboundPlayerCombatKillPacket packet) {
+            Entity entity = mc.level.getEntity(packet.playerId());
             if (entity == mc.player && toggleOnDeath.get()) {
                 toggle();
                 info("Toggled off because you died.");
@@ -385,8 +385,8 @@ public class Freecam extends Module {
     private boolean checkGuiMove() {
         // TODO: This is very bad but you all can cope :cope:
         GUIMove guiMove = Modules.get().get(GUIMove.class);
-        if (mc.currentScreen != null && !guiMove.isActive()) return true;
-        return (mc.currentScreen != null && guiMove.isActive() && guiMove.skip());
+        if (mc.screen != null && !guiMove.isActive()) return true;
+        return (mc.screen != null && guiMove.isActive() && guiMove.skip());
     }
 
     public void changeLookDirection(double deltaX, double deltaY) {
@@ -396,7 +396,7 @@ public class Freecam extends Module {
         yaw += deltaX;
         pitch += deltaY;
 
-        pitch = MathHelper.clamp(pitch, -90, 90);
+        pitch = Mth.clamp(pitch, -90, 90);
     }
 
     public boolean renderHands() {
@@ -404,19 +404,19 @@ public class Freecam extends Module {
     }
 
     public double getX(float tickDelta) {
-        return MathHelper.lerp(tickDelta, prevPos.x, pos.x);
+        return Mth.lerp(tickDelta, prevPos.x, pos.x);
     }
     public double getY(float tickDelta) {
-        return MathHelper.lerp(tickDelta, prevPos.y, pos.y);
+        return Mth.lerp(tickDelta, prevPos.y, pos.y);
     }
     public double getZ(float tickDelta) {
-        return MathHelper.lerp(tickDelta, prevPos.z, pos.z);
+        return Mth.lerp(tickDelta, prevPos.z, pos.z);
     }
 
     public double getYaw(float tickDelta) {
-        return MathHelper.lerp(tickDelta, prevYaw, yaw);
+        return Mth.lerp(tickDelta, prevYaw, yaw);
     }
     public double getPitch(float tickDelta) {
-        return MathHelper.lerp(tickDelta, prevPitch, pitch);
+        return Mth.lerp(tickDelta, prevPitch, pitch);
     }
 }

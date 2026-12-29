@@ -16,19 +16,19 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.mixin.ClientPlayNetworkHandlerAccessor;
 import meteordevelopment.meteorclient.utils.world.TickRate;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.network.ServerAddress;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.command.CommandRegistryAccess;
-import net.minecraft.command.CommandSource;
-import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
-import net.minecraft.network.packet.s2c.play.CommandSuggestionsS2CPacket;
-import net.minecraft.network.packet.s2c.play.CommandTreeS2CPacket;
-import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.HoverEvent;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
+import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
+import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
 import org.apache.commons.lang3.StringUtils;
 
 import java.net.InetAddress;
@@ -56,7 +56,7 @@ public class ServerCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<CommandSource> builder) {
+    public void build(LiteralArgumentBuilder<SharedSuggestionProvider> builder) {
         builder.executes(context -> {
             basicInfo();
             return SINGLE_SUCCESS;
@@ -71,7 +71,7 @@ public class ServerCommand extends Command {
             plugins.addAll(commandTreePlugins);
 
             if (alias != null) {
-                mc.getNetworkHandler().sendPacket(new RequestCommandCompletionsC2SPacket(RANDOM.nextInt(200), alias + " "));
+                mc.getConnection().send(new ServerboundCommandSuggestionPacket(RANDOM.nextInt(200), alias + " "));
                 tick = true;
             } else printPlugins();
 
@@ -80,26 +80,26 @@ public class ServerCommand extends Command {
 
         builder.then(literal("tps").executes(ctx -> {
             float tps = TickRate.INSTANCE.getTickRate();
-            Formatting color;
-            if (tps > 17.0f) color = Formatting.GREEN;
-            else if (tps > 12.0f) color = Formatting.YELLOW;
-            else color = Formatting.RED;
+            ChatFormatting color;
+            if (tps > 17.0f) color = ChatFormatting.GREEN;
+            else if (tps > 12.0f) color = ChatFormatting.YELLOW;
+            else color = ChatFormatting.RED;
             info("Current TPS: %s%.2f(default).", color, tps);
             return SINGLE_SUCCESS;
         }));
     }
 
     private void basicInfo() {
-        if (mc.isIntegratedServerRunning()) {
-            IntegratedServer server = mc.getServer();
+        if (mc.hasSingleplayerServer()) {
+            IntegratedServer server = mc.getSingleplayerServer();
 
             info("Singleplayer");
-            if (server != null) info("Version: %s", server.getVersion());
+            if (server != null) info("Version: %s", server.getServerVersion());
 
             return;
         }
 
-        ServerInfo server = mc.getCurrentServerEntry();
+        ServerData server = mc.getCurrentServer();
 
         if (server == null) {
             info("Couldn't obtain any server information.");
@@ -108,37 +108,37 @@ public class ServerCommand extends Command {
 
         String ipv4 = "";
         try {
-            ipv4 = InetAddress.getByName(server.address).getHostAddress();
+            ipv4 = InetAddress.getByName(server.ip).getHostAddress();
         } catch (UnknownHostException ignored) {}
 
-        MutableText ipText;
+        MutableComponent ipText;
 
         if (ipv4.isEmpty()) {
-            ipText = Text.literal(Formatting.GRAY + server.address);
+            ipText = Component.literal(ChatFormatting.GRAY + server.ip);
             ipText.setStyle(ipText.getStyle()
                 .withClickEvent(new ClickEvent(
                     ClickEvent.Action.COPY_TO_CLIPBOARD,
-                    server.address
+                    server.ip
                 ))
                 .withHoverEvent(new HoverEvent(
                     HoverEvent.Action.SHOW_TEXT,
-                    Text.literal("Copy to clipboard")
+                    Component.literal("Copy to clipboard")
                 ))
             );
         }
         else {
-            ipText = Text.literal(Formatting.GRAY + server.address);
+            ipText = Component.literal(ChatFormatting.GRAY + server.ip);
             ipText.setStyle(ipText.getStyle()
                 .withClickEvent(new ClickEvent(
                     ClickEvent.Action.COPY_TO_CLIPBOARD,
-                    server.address
+                    server.ip
                 ))
                 .withHoverEvent(new HoverEvent(
                     HoverEvent.Action.SHOW_TEXT,
-                    Text.literal("Copy to clipboard")
+                    Component.literal("Copy to clipboard")
                 ))
             );
-            MutableText ipv4Text = Text.literal(String.format("%s (%s)", Formatting.GRAY, ipv4));
+            MutableComponent ipv4Text = Component.literal(String.format("%s (%s)", ChatFormatting.GRAY, ipv4));
             ipv4Text.setStyle(ipText.getStyle()
                 .withClickEvent(new ClickEvent(
                     ClickEvent.Action.COPY_TO_CLIPBOARD,
@@ -146,36 +146,36 @@ public class ServerCommand extends Command {
                 ))
                 .withHoverEvent(new HoverEvent(
                     HoverEvent.Action.SHOW_TEXT,
-                    Text.literal("Copy to clipboard")
+                    Component.literal("Copy to clipboard")
                 ))
             );
             ipText.append(ipv4Text);
         }
         info(
-            Text.literal(String.format("%sIP: ", Formatting.GRAY))
+            Component.literal(String.format("%sIP: ", ChatFormatting.GRAY))
             .append(ipText)
         );
 
-        info("Port: %d", ServerAddress.parse(server.address).getPort());
+        info("Port: %d", ServerAddress.parseString(server.ip).getPort());
 
-        info("Type: %s", mc.getNetworkHandler().getBrand() != null ? mc.getNetworkHandler().getBrand() : "unknown");
+        info("Type: %s", mc.getConnection().serverBrand() != null ? mc.getConnection().serverBrand() : "unknown");
 
-        info("Motd: %s", server.label != null ? server.label.getString() : "unknown");
+        info("Motd: %s", server.motd != null ? server.motd.getString() : "unknown");
 
         info("Version: %s", server.version.getString());
 
-        info("Protocol version: %d", server.protocolVersion);
+        info("Protocol version: %d", server.protocol);
 
-        info("Difficulty: %s (Local: %.2f)", mc.world.getDifficulty().getTranslatableName().getString(), mc.world.getLocalDifficulty(mc.player.getBlockPos()).getLocalDifficulty());
+        info("Difficulty: %s (Local: %.2f)", mc.level.getDifficulty().getDisplayName().getString(), mc.level.getCurrentDifficultyAt(mc.player.blockPosition()).getEffectiveDifficulty());
 
-        info("Day: %d", mc.world.getTimeOfDay() / 24000L);
+        info("Day: %d", mc.level.getDayTime() / 24000L);
 
         info("Permission level: %s", formatPerms());
     }
 
     public String formatPerms() {
         int p = 5;
-        while (!mc.player.hasPermissionLevel(p) && p > 0) p--;
+        while (!mc.player.hasPermissions(p) && p > 0) p--;
 
         return switch (p) {
             case 0 -> "0 (No Perms)";
@@ -215,7 +215,7 @@ public class ServerCommand extends Command {
 
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
-        if (tick && event.packet instanceof RequestCommandCompletionsC2SPacket) event.cancel();
+        if (tick && event.packet instanceof ServerboundCommandSuggestionPacket) event.cancel();
     }
 
     @EventHandler
@@ -223,14 +223,14 @@ public class ServerCommand extends Command {
         // should return the same set of plugins that command completing '/' would
         // the rationale is that since we should get this packet whenever we log into the server, we can capture it
         // straight away and not need to send a command completion packet for essentially the same results
-        if (event.packet instanceof CommandTreeS2CPacket packet) {
+        if (event.packet instanceof ClientboundCommandsPacket packet) {
             ClientPlayNetworkHandlerAccessor handler = (ClientPlayNetworkHandlerAccessor) event.connection.getPacketListener();
             commandTreePlugins.clear();
             alias = null;
 
             // This gets the root node of the command tree. From there, all of its children have to be of type
             // LiteralCommandNode, so we don't need to worry about checking or casting and can just grab the name
-            packet.getCommandTree(CommandRegistryAccess.of(handler.getCombinedDynamicRegistries(), handler.getEnabledFeatures())).getChildren().forEach(node -> {
+            packet.getRoot(CommandBuildContext.simple(handler.getCombinedDynamicRegistries(), handler.getEnabledFeatures())).getChildren().forEach(node -> {
                 String[] split = node.getName().split(":");
                 if (split.length > 1) {
                     if (!commandTreePlugins.contains(split[0])) commandTreePlugins.add(split[0]);
@@ -247,8 +247,8 @@ public class ServerCommand extends Command {
         if (!tick) return;
 
         try {
-            if (event.packet instanceof CommandSuggestionsS2CPacket packet) {
-                Suggestions matches = packet.getSuggestions();
+            if (event.packet instanceof ClientboundCommandSuggestionsPacket packet) {
+                Suggestions matches = packet.toSuggestions();
 
                 if (matches.isEmpty()) {
                     error("An error occurred while trying to find plugins.");
@@ -269,10 +269,10 @@ public class ServerCommand extends Command {
 
     private String formatName(String name) {
         if (ANTICHEAT_LIST.contains(name.toLowerCase())) {
-            return String.format("%s%s(default)", Formatting.RED, name);
+            return String.format("%s%s(default)", ChatFormatting.RED, name);
         }
         else if (StringUtils.containsIgnoreCase(name, "exploit") || StringUtils.containsIgnoreCase(name, "cheat") || StringUtils.containsIgnoreCase(name, "illegal")) {
-            return String.format("%s%s(default)", Formatting.RED, name);
+            return String.format("%s%s(default)", ChatFormatting.RED, name);
         }
 
         return String.format("(highlight)%s(default)", name);

@@ -17,8 +17,8 @@ import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.passive.AbstractHorseEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 
 public class EntityControl extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -36,17 +36,17 @@ public class EntityControl extends Module {
 
     @Override
     public void onDeactivate() {
-        if (!Utils.canUpdate() || mc.world.getEntities() == null) return;
+        if (!Utils.canUpdate() || mc.level.entitiesForRendering() == null) return;
 
-        for (Entity entity : mc.world.getEntities()) {
-            if (entity instanceof AbstractHorseEntity) ((IHorseBaseEntity) entity).setSaddled(false);
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof AbstractHorse) ((IHorseBaseEntity) entity).setSaddled(false);
         }
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        for (Entity entity : mc.world.getEntities()) {
-            if (entity instanceof AbstractHorseEntity) ((IHorseBaseEntity) entity).setSaddled(true);
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof AbstractHorse) ((IHorseBaseEntity) entity).setSaddled(true);
         }
 
         if (maxJump.get()) ((ClientPlayerEntityAccessor) mc.player).setMountJumpStrength(1);

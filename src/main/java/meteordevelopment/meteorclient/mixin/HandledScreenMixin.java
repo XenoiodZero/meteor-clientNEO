@@ -10,19 +10,19 @@ import meteordevelopment.meteorclient.systems.modules.misc.InventoryTweaks;
 import meteordevelopment.meteorclient.systems.modules.render.BetterTooltips;
 import meteordevelopment.meteorclient.systems.modules.render.ItemHighlight;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.BookScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.ScreenHandlerProvider;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.BookViewScreen;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,36 +36,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT;
 
-@Mixin(HandledScreen.class)
-public abstract class HandledScreenMixin<T extends ScreenHandler> extends Screen implements ScreenHandlerProvider<T> {
+@Mixin(AbstractContainerScreen.class)
+public abstract class HandledScreenMixin<T extends AbstractContainerMenu> extends Screen implements MenuAccess<T> {
     @Shadow
-    protected Slot focusedSlot;
+    protected Slot hoveredSlot;
 
     @Shadow
-    protected int x;
+    protected int leftPos;
     @Shadow
-    protected int y;
+    protected int topPos;
 
     @Shadow
     @Nullable
-    protected abstract Slot getSlotAt(double xPosition, double yPosition);
+    protected abstract Slot findSlot(double xPosition, double yPosition);
 
     @Shadow
-    public abstract T getScreenHandler();
+    public abstract T getMenu();
 
     @Shadow
-    private boolean doubleClicking;
+    private boolean doubleclick;
 
     @Shadow
-    protected abstract void onMouseClick(Slot slot, int invSlot, int clickData, SlotActionType actionType);
+    protected abstract void slotClicked(Slot slot, int invSlot, int clickData, ClickType actionType);
 
     @Shadow
-    public abstract void close();
+    public abstract void onClose();
 
     @Unique
     private static final ItemStack[] ITEMS = new ItemStack[27];
 
-    public HandledScreenMixin(Text title) {
+    public HandledScreenMixin(Component title) {
         super(title);
     }
 
@@ -73,17 +73,17 @@ public abstract class HandledScreenMixin<T extends ScreenHandler> extends Screen
     private void onInit(CallbackInfo info) {
         InventoryTweaks invTweaks = Modules.get().get(InventoryTweaks.class);
 
-        if (invTweaks.isActive() && invTweaks.showButtons() && invTweaks.canSteal(getScreenHandler())) {
-            addDrawableChild(
-                new ButtonWidget.Builder(Text.literal("Steal"), button -> invTweaks.steal(getScreenHandler()))
-                    .position(x, y - 22)
+        if (invTweaks.isActive() && invTweaks.showButtons() && invTweaks.canSteal(getMenu())) {
+            addRenderableWidget(
+                new Button.Builder(Component.literal("Steal"), button -> invTweaks.steal(getMenu()))
+                    .pos(this.leftPos, this.topPos - 22)
                     .size(40, 20)
                     .build()
             );
 
-            addDrawableChild(
-                new ButtonWidget.Builder(Text.literal("Dump"), button -> invTweaks.dump(getScreenHandler()))
-                    .position(x + 42, y - 22)
+            addRenderableWidget(
+                new Button.Builder(Component.literal("Dump"), button -> invTweaks.dump(getMenu()))
+                    .pos(this.leftPos + 42, this.topPos - 22)
                     .size(40, 20)
                     .build()
             );
@@ -93,10 +93,10 @@ public abstract class HandledScreenMixin<T extends ScreenHandler> extends Screen
     // Inventory Tweaks
     @Inject(method = "mouseDragged", at = @At("TAIL"))
     private void onMouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY, CallbackInfoReturnable<Boolean> info) {
-        if (button != GLFW_MOUSE_BUTTON_LEFT || doubleClicking || !Modules.get().get(InventoryTweaks.class).mouseDragItemMove()) return;
+        if (button != GLFW_MOUSE_BUTTON_LEFT || this.doubleclick || !Modules.get().get(InventoryTweaks.class).mouseDragItemMove()) return;
 
-        Slot slot = getSlotAt(mouseX, mouseY);
-        if (slot != null && slot.hasStack() && hasShiftDown()) onMouseClick(slot, slot.id, button, SlotActionType.QUICK_MOVE);
+        Slot slot = findSlot(mouseX, mouseY);
+        if (slot != null && slot.hasItem() && hasShiftDown()) slotClicked(slot, slot.index, button, ClickType.QUICK_MOVE);
     }
 
     // Middle click open
@@ -104,23 +104,23 @@ public abstract class HandledScreenMixin<T extends ScreenHandler> extends Screen
     private void mouseClicked(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
         BetterTooltips toolips = Modules.get().get(BetterTooltips.class);
 
-        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && focusedSlot != null && !focusedSlot.getStack().isEmpty() && mc.player.currentScreenHandler.getCursorStack().isEmpty() && toolips.middleClickOpen()) {
-            ItemStack itemStack = focusedSlot.getStack();
+        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && this.hoveredSlot != null && !this.hoveredSlot.getItem().isEmpty() && mc.player.containerMenu.getCarried().isEmpty() && toolips.middleClickOpen()) {
+            ItemStack itemStack = this.hoveredSlot.getItem();
             if (Utils.hasItems(itemStack) || itemStack.getItem() == Items.ENDER_CHEST) {
-                cir.setReturnValue(Utils.openContainer(focusedSlot.getStack(), ITEMS, false));
+                cir.setReturnValue(Utils.openContainer(this.hoveredSlot.getItem(), ITEMS, false));
             }
-            else if (itemStack.get(DataComponentTypes.WRITTEN_BOOK_CONTENT) != null || itemStack.get(DataComponentTypes.WRITABLE_BOOK_CONTENT) != null) {
-                close();
-                mc.setScreen(new BookScreen(BookScreen.Contents.create(itemStack)));
+            else if (itemStack.get(DataComponents.WRITTEN_BOOK_CONTENT) != null || itemStack.get(DataComponents.WRITABLE_BOOK_CONTENT) != null) {
+                onClose();
+                mc.setScreen(new BookViewScreen(BookViewScreen.BookAccess.fromItem(itemStack)));
                 cir.setReturnValue(true);
             }
         }
     }
 
     // Item Highlight
-    @Inject(method = "drawSlot", at = @At("HEAD"))
-    private void onDrawSlot(DrawContext context, Slot slot, CallbackInfo ci) {
-        int color = Modules.get().get(ItemHighlight.class).getColor(slot.getStack());
+    @Inject(method = "renderSlot", at = @At("HEAD"))
+    private void onDrawSlot(GuiGraphics context, Slot slot, CallbackInfo ci) {
+        int color = Modules.get().get(ItemHighlight.class).getColor(slot.getItem());
         if (color != -1) context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
     }
 }

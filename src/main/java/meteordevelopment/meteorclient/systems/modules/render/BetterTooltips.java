@@ -21,23 +21,31 @@ import meteordevelopment.meteorclient.utils.player.EChestMemory;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.tooltip.*;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.entity.BeehiveBlockEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.*;
-import net.minecraft.component.type.SuspiciousStewEffectsComponent.StewEffect;
-import net.minecraft.entity.Bucketable;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffectUtil;
-import net.minecraft.item.*;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.RawFilteredPair;
-import net.minecraft.text.Text;
-import net.minecraft.util.DyeColor;
-import net.minecraft.util.Formatting;
-
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Bucketable;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.BannerItem;
+import net.minecraft.world.item.BannerPatternItem;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MobBucketItem;
+import net.minecraft.world.item.component.BlockItemStateProperties;
+import net.minecraft.world.item.component.SuspiciousStewEffects;
+import net.minecraft.world.item.component.SuspiciousStewEffects.Entry;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
+import net.minecraft.world.level.saveddata.maps.MapId;
 import java.util.Comparator;
 import java.util.List;
 
@@ -261,15 +269,15 @@ public class BetterTooltips extends Module {
         // Status effects
         if (statusEffects.get()) {
             if (event.itemStack().getItem() == Items.SUSPICIOUS_STEW) {
-                SuspiciousStewEffectsComponent stewEffectsComponent = event.itemStack().get(DataComponentTypes.SUSPICIOUS_STEW_EFFECTS);
+                SuspiciousStewEffects stewEffectsComponent = event.itemStack().get(DataComponents.SUSPICIOUS_STEW_EFFECTS);
                 if (stewEffectsComponent != null) {
-                    for (StewEffect effectTag : stewEffectsComponent.effects()) {
-                        StatusEffectInstance effect = new StatusEffectInstance(effectTag.effect(), effectTag.duration(), 0);
+                    for (Entry effectTag : stewEffectsComponent.effects()) {
+                        MobEffectInstance effect = new MobEffectInstance(effectTag.effect(), effectTag.duration(), 0);
                         event.appendStart(getStatusText(effect));
                     }
                 }
             } else {
-                FoodComponent food = event.itemStack().get(DataComponentTypes.FOOD);
+                FoodProperties food = event.itemStack().get(DataComponents.FOOD);
                 if (food != null) {
                     food.effects().forEach(e -> event.appendStart(getStatusText(e.effect())));
                 }
@@ -279,15 +287,15 @@ public class BetterTooltips extends Module {
         //Beehive
         if (beehive.get()) {
             if (event.itemStack().getItem() == Items.BEEHIVE || event.itemStack().getItem() == Items.BEE_NEST) {
-                BlockStateComponent blockStateComponent = event.itemStack().get(DataComponentTypes.BLOCK_STATE);
+                BlockItemStateProperties blockStateComponent = event.itemStack().get(DataComponents.BLOCK_STATE);
                 if (blockStateComponent != null) {
                     String level = blockStateComponent.properties().get("honey_level");
-                    event.appendStart(Text.literal(String.format("%sHoney level: %s%s%s.", Formatting.GRAY, Formatting.YELLOW, level, Formatting.GRAY)));
+                    event.appendStart(Component.literal(String.format("%sHoney level: %s%s%s.", ChatFormatting.GRAY, ChatFormatting.YELLOW, level, ChatFormatting.GRAY)));
                 }
 
-                List<BeehiveBlockEntity.BeeData> bees = event.itemStack().get(DataComponentTypes.BEES);
+                List<BeehiveBlockEntity.Occupant> bees = event.itemStack().get(DataComponents.BEES);
                 if (bees != null) {
-                    event.appendStart(Text.literal(String.format("%sBees: %s%d%s.", Formatting.GRAY, Formatting.YELLOW, bees.size(), Formatting.GRAY)));
+                    event.appendStart(Component.literal(String.format("%sBees: %s%d%s.", ChatFormatting.GRAY, ChatFormatting.YELLOW, bees.size(), ChatFormatting.GRAY)));
                 }
             }
         }
@@ -295,7 +303,7 @@ public class BetterTooltips extends Module {
         // Item size tooltip
         if (byteSize.get()) {
             try {
-                event.itemStack().encode(mc.player.getRegistryManager()).write(ByteCountDataOutput.INSTANCE);
+                event.itemStack().save(mc.player.registryAccess()).write(ByteCountDataOutput.INSTANCE);
 
                 int byteCount = ByteCountDataOutput.INSTANCE.getCount();
                 String count;
@@ -305,9 +313,9 @@ public class BetterTooltips extends Module {
                 if (byteCount >= 1024) count = String.format("%.2f kb", byteCount / (float) 1024);
                 else count = String.format("%d bytes", byteCount);
 
-                event.appendEnd(Text.literal(count).formatted(Formatting.GRAY));
+                event.appendEnd(Component.literal(count).withStyle(ChatFormatting.GRAY));
             } catch (Exception e) {
-                event.appendEnd(Text.literal("Error getting bytes.").formatted(Formatting.RED));
+                event.appendEnd(Component.literal("Error getting bytes.").withStyle(ChatFormatting.RED));
             }
         }
 
@@ -327,18 +335,18 @@ public class BetterTooltips extends Module {
         else if (event.itemStack.getItem() == Items.ENDER_CHEST && previewEChest()) {
             event.tooltipData = EChestMemory.isKnown()
                 ? new ContainerTooltipComponent(EChestMemory.ITEMS.toArray(new ItemStack[27]), ECHEST_COLOR)
-                : new TextTooltipComponent(Text.literal("Unknown ender chest inventory.").formatted(Formatting.DARK_RED));
+                : new TextTooltipComponent(Component.literal("Unknown ender chest inventory.").withStyle(ChatFormatting.DARK_RED));
         }
 
         // Map preview
         else if (event.itemStack.getItem() == Items.FILLED_MAP && previewMaps()) {
-            MapIdComponent mapIdComponent = event.itemStack.get(DataComponentTypes.MAP_ID);
+            MapId mapIdComponent = event.itemStack.get(DataComponents.MAP_ID);
             if (mapIdComponent != null) event.tooltipData = new MapTooltipComponent(mapIdComponent.id());
         }
 
         // Book preview
         else if ((event.itemStack.getItem() == Items.WRITABLE_BOOK || event.itemStack.getItem() == Items.WRITTEN_BOOK) && previewBooks()) {
-            Text page = getFirstPage(event.itemStack);
+            Component page = getFirstPage(event.itemStack);
             if (page != null) event.tooltipData = new BookTooltipComponent(page);
         }
 
@@ -348,26 +356,26 @@ public class BetterTooltips extends Module {
         } else if (event.itemStack.getItem() instanceof BannerPatternItem bannerPatternItem && previewBanners()) {
             event.tooltipData = new BannerTooltipComponent(DyeColor.GRAY, createBannerPatternsComponent(bannerPatternItem));
         } else if (event.itemStack.getItem() == Items.SHIELD && previewBanners()) {
-            if (event.itemStack.get(DataComponentTypes.BASE_COLOR) != null || !event.itemStack.getOrDefault(DataComponentTypes.BANNER_PATTERNS, BannerPatternsComponent.DEFAULT).layers().isEmpty()) {
+            if (event.itemStack.get(DataComponents.BASE_COLOR) != null || !event.itemStack.getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY).layers().isEmpty()) {
                 event.tooltipData = createBannerFromShield(event.itemStack);
             }
         }
 
         // Fish peek
-        else if (event.itemStack.getItem() instanceof EntityBucketItem bucketItem && previewEntities()) {
+        else if (event.itemStack.getItem() instanceof MobBucketItem bucketItem && previewEntities()) {
             EntityType<?> type = ((EntityBucketItemAccessor) bucketItem).getEntityType();
-            Entity entity = type.create(mc.world);
+            Entity entity = type.create(mc.level);
             if (entity != null) {
-                ((Bucketable) entity).copyDataFromNbt(event.itemStack.get(DataComponentTypes.BUCKET_ENTITY_DATA).copyNbt());
+                ((Bucketable) entity).loadFromBucketTag(event.itemStack.get(DataComponents.BUCKET_ENTITY_DATA).copyTag());
                 ((EntityAccessor) entity).setInWater(true);
                 event.tooltipData = new EntityTooltipComponent(entity);
             }
         }
     }
 
-    public void applyCompactShulkerTooltip(ItemStack shulkerItem, List<Text> tooltip) {
-        if (shulkerItem.contains(DataComponentTypes.CONTAINER_LOOT)) {
-            tooltip.add(Text.literal("???????"));
+    public void applyCompactShulkerTooltip(ItemStack shulkerItem, List<Component> tooltip) {
+        if (shulkerItem.has(DataComponents.CONTAINER_LOOT)) {
+            tooltip.add(Component.literal("???????"));
         }
 
         if (Utils.hasItems(shulkerItem)) {
@@ -383,13 +391,13 @@ public class BetterTooltips extends Module {
             }
 
             counts.keySet().stream().sorted(Comparator.comparingInt(value -> -counts.getInt(value))).limit(5).forEach(item -> {
-                MutableText mutableText = item.getName().copyContentOnly();
-                mutableText.append(Text.literal(" x").append(String.valueOf(counts.getInt(item))).formatted(Formatting.GRAY));
+                MutableComponent mutableText = item.getDescription().plainCopy();
+                mutableText.append(Component.literal(" x").append(String.valueOf(counts.getInt(item))).withStyle(ChatFormatting.GRAY));
                 tooltip.add(mutableText);
             });
 
             if (counts.size() > 5) {
-                tooltip.add((Text.translatable("container.shulkerBox.more", counts.size() - 5)).formatted(Formatting.ITALIC));
+                tooltip.add((Component.translatable("container.shulkerBox.more", counts.size() - 5)).withStyle(ChatFormatting.ITALIC));
             }
         }
     }
@@ -401,38 +409,38 @@ public class BetterTooltips extends Module {
             || (event.itemStack().getItem() == Items.FILLED_MAP && maps.get())
             || (event.itemStack().getItem() == Items.WRITABLE_BOOK && books.get())
             || (event.itemStack().getItem() == Items.WRITTEN_BOOK && books.get())
-            || (event.itemStack().getItem() instanceof EntityBucketItem && entitiesInBuckets.get())
+            || (event.itemStack().getItem() instanceof MobBucketItem && entitiesInBuckets.get())
             || (event.itemStack().getItem() instanceof BannerItem && banners.get())
             || (event.itemStack().getItem() instanceof BannerPatternItem && banners.get())
             || (event.itemStack().getItem() == Items.SHIELD && banners.get())
         )) {
             // we don't want to add the spacer if the tooltip is hidden
-            if (spacer) event.appendEnd(Text.literal(""));
-            event.appendEnd(Text.literal("Hold " + Formatting.YELLOW + keybind + Formatting.RESET + " to preview"));
+            if (spacer) event.appendEnd(Component.literal(""));
+            event.appendEnd(Component.literal("Hold " + ChatFormatting.YELLOW + keybind + ChatFormatting.RESET + " to preview"));
         }
     }
 
-    private MutableText getStatusText(StatusEffectInstance effect) {
-        MutableText text = Text.translatable(effect.getTranslationKey());
+    private MutableComponent getStatusText(MobEffectInstance effect) {
+        MutableComponent text = Component.translatable(effect.getDescriptionId());
         if (effect.getAmplifier() != 0) {
-            text.append(String.format(" %d (%s)", effect.getAmplifier() + 1, StatusEffectUtil.getDurationText(effect, 1, mc.world.getTickManager().getTickRate()).getString()));
+            text.append(String.format(" %d (%s)", effect.getAmplifier() + 1, MobEffectUtil.formatDuration(effect, 1, mc.level.tickRateManager().tickrate()).getString()));
         } else {
-            text.append(String.format(" (%s)", StatusEffectUtil.getDurationText(effect, 1, mc.world.getTickManager().getTickRate()).getString()));
+            text.append(String.format(" (%s)", MobEffectUtil.formatDuration(effect, 1, mc.level.tickRateManager().tickrate()).getString()));
         }
 
-        if (effect.getEffectType().value().isBeneficial()) return text.formatted(Formatting.BLUE);
-        return text.formatted(Formatting.RED);
+        if (effect.getEffect().value().isBeneficial()) return text.withStyle(ChatFormatting.BLUE);
+        return text.withStyle(ChatFormatting.RED);
     }
 
-    private Text getFirstPage(ItemStack bookItem) {
-        if (bookItem.get(DataComponentTypes.WRITABLE_BOOK_CONTENT) != null) {
-            List<RawFilteredPair<String>> pages = bookItem.get(DataComponentTypes.WRITABLE_BOOK_CONTENT).pages();
+    private Component getFirstPage(ItemStack bookItem) {
+        if (bookItem.get(DataComponents.WRITABLE_BOOK_CONTENT) != null) {
+            List<Filterable<String>> pages = bookItem.get(DataComponents.WRITABLE_BOOK_CONTENT).pages();
 
             if (pages.isEmpty()) return null;
-            return Text.literal(pages.getFirst().get(false));
+            return Component.literal(pages.getFirst().get(false));
         }
-        else if (bookItem.get(DataComponentTypes.WRITTEN_BOOK_CONTENT) != null) {
-            List<RawFilteredPair<Text>> pages = bookItem.get(DataComponentTypes.WRITTEN_BOOK_CONTENT).pages();
+        else if (bookItem.get(DataComponents.WRITTEN_BOOK_CONTENT) != null) {
+            List<Filterable<Component>> pages = bookItem.get(DataComponents.WRITTEN_BOOK_CONTENT).pages();
             if (pages.isEmpty()) return null;
 
             return pages.getFirst().get(false);
@@ -441,20 +449,20 @@ public class BetterTooltips extends Module {
         return null;
     }
 
-    private BannerPatternsComponent createBannerPatternsComponent(BannerPatternItem item) {
+    private BannerPatternLayers createBannerPatternsComponent(BannerPatternItem item) {
         // I can't imagine getting the banner pattern from a banner pattern item would fail without some serious messing around
-        return new BannerPatternsComponent.Builder().add(mc.player.getRegistryManager().getWrapperOrThrow(RegistryKeys.BANNER_PATTERN).getOrThrow(item.getPattern()).get(0), DyeColor.WHITE).build();
+        return new BannerPatternLayers.Builder().add(mc.player.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN).getOrThrow(item.getBannerPattern()).get(0), DyeColor.WHITE).build();
     }
 
     private BannerTooltipComponent createBannerFromShield(ItemStack shieldItem) {
-        DyeColor dyeColor2 = shieldItem.getOrDefault(DataComponentTypes.BASE_COLOR, DyeColor.WHITE);
-        BannerPatternsComponent bannerPatternsComponent = shieldItem.getOrDefault(DataComponentTypes.BANNER_PATTERNS, BannerPatternsComponent.DEFAULT);
+        DyeColor dyeColor2 = shieldItem.getOrDefault(DataComponents.BASE_COLOR, DyeColor.WHITE);
+        BannerPatternLayers bannerPatternsComponent = shieldItem.getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY);
         return new BannerTooltipComponent(dyeColor2, bannerPatternsComponent);
     }
 
     public boolean middleClickOpen() {
         return (isActive() && middleClickOpen.get())
-            && (!pauseInCreative.get() || !mc.player.isInCreativeMode());
+            && (!pauseInCreative.get() || !mc.player.hasInfiniteMaterials());
     }
 
     public boolean previewShulkers() {

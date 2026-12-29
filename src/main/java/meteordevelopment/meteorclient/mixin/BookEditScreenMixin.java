@@ -6,11 +6,11 @@
 package meteordevelopment.meteorclient.mixin;
 
 import it.unimi.dsi.fastutil.io.FastByteArrayOutputStream;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.BookEditScreen;
-import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.BookEditScreen;
 import net.minecraft.nbt.*;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,47 +32,47 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 public abstract class BookEditScreenMixin extends Screen {
     @Shadow @Final private List<String> pages;
     @Shadow private int currentPage;
-    @Shadow private boolean dirty;
+    @Shadow private boolean isModified;
 
-    public BookEditScreenMixin(Text title) {
+    public BookEditScreenMixin(Component title) {
         super(title);
     }
 
-    @Shadow protected abstract void updateButtons();
+    @Shadow protected abstract void updateButtonVisibility();
 
     @Inject(method = "init", at = @At("TAIL"))
     private void onInit(CallbackInfo info) {
-        addDrawableChild(
-            new ButtonWidget.Builder(Text.literal("Copy"), button -> {
-                NbtList listTag = new NbtList();
-                    pages.stream().map(NbtString::of).forEach(listTag::add);
+        addRenderableWidget(
+            new Button.Builder(Component.literal("Copy"), button -> {
+                ListTag listTag = new ListTag();
+                    pages.stream().map(StringTag::valueOf).forEach(listTag::add);
 
-                    NbtCompound tag = new NbtCompound();
+                    CompoundTag tag = new CompoundTag();
                     tag.put("pages", listTag);
                     tag.putInt("currentPage", currentPage);
 
                     FastByteArrayOutputStream bytes = new FastByteArrayOutputStream();
                     DataOutputStream out = new DataOutputStream(bytes);
                     try {
-                        NbtIo.write(tag, out);
+                        NbtIo.writeUnnamedTagWithFallback(tag, out);
                     } catch (IOException e) {
                         e.printStackTrace();
                     }
 
                     try {
-                        GLFW.glfwSetClipboardString(mc.getWindow().getHandle(), Base64.getEncoder().encodeToString(bytes.array));
+                        GLFW.glfwSetClipboardString(mc.getWindow().getWindow(), Base64.getEncoder().encodeToString(bytes.array));
                     } catch (OutOfMemoryError exception) {
-                        GLFW.glfwSetClipboardString(mc.getWindow().getHandle(), exception.toString());
+                        GLFW.glfwSetClipboardString(mc.getWindow().getWindow(), exception.toString());
                     }
                 })
-                .position(4, 4)
+                .pos(4, 4)
                 .size(120, 20)
                 .build()
         );
 
-        addDrawableChild(
-                new ButtonWidget.Builder(Text.literal("Paste"), button -> {
-                    String clipboard = GLFW.glfwGetClipboardString(mc.getWindow().getHandle());
+        addRenderableWidget(
+                new Button.Builder(Component.literal("Paste"), button -> {
+                    String clipboard = GLFW.glfwGetClipboardString(mc.getWindow().getWindow());
                     if (clipboard == null) return;
 
                     byte[] bytes;
@@ -84,9 +84,9 @@ public abstract class BookEditScreenMixin extends Screen {
                     DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes));
 
                     try {
-                        NbtCompound tag = NbtIo.readCompressed(in, NbtSizeTracker.ofUnlimitedBytes());
+                        CompoundTag tag = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
 
-                        NbtList listTag = tag.getList("pages", 8).copy();
+                        ListTag listTag = tag.getList("pages", 8).copy();
 
                         pages.clear();
                         for(int i = 0; i < listTag.size(); ++i) {
@@ -99,13 +99,13 @@ public abstract class BookEditScreenMixin extends Screen {
 
                         currentPage = tag.getInt("currentPage");
 
-                        dirty = true;
-                        updateButtons();
+                        this.isModified = true;
+                        updateButtonVisibility();
                     } catch (IOException e) {
                         e.printStackTrace();
                     }
                 })
-                .position(4, 4 + 20 + 2)
+                .pos(4, 4 + 20 + 2)
                 .size(120, 20)
                 .build()
         );

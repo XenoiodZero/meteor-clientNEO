@@ -7,7 +7,7 @@ package meteordevelopment.meteorclient.gui.renderer.packer;
 
 import com.mojang.blaze3d.platform.TextureUtil;
 import meteordevelopment.meteorclient.utils.render.ByteTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.stb.STBImage;
 import org.lwjgl.stb.STBImageResize;
@@ -29,9 +29,9 @@ public class TexturePacker {
 
     private final List<Image> images = new ArrayList<>();
 
-    public GuiTexture add(Identifier id) {
+    public GuiTexture add(ResourceLocation id) {
         try {
-            InputStream in = mc.getResourceManager().getResource(id).get().getInputStream();
+            InputStream in = mc.getResourceManager().getResource(id).get().open();
             GuiTexture texture = new GuiTexture();
 
             try (MemoryStack stack = MemoryStack.stackPush()) {

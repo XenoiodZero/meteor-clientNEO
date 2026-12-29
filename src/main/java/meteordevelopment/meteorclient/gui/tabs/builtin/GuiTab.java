@@ -14,8 +14,8 @@ import meteordevelopment.meteorclient.gui.widgets.containers.WTable;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.gui.widgets.input.WDropdown;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.nbt.CompoundTag;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -67,7 +67,7 @@ public class GuiTab extends Tab {
 
         @Override
         public boolean fromClipboard() {
-            NbtCompound clipboard = NbtUtils.fromClipboard(theme.toTag());
+            CompoundTag clipboard = NbtUtils.fromClipboard(theme.toTag());
 
             if (clipboard != null) {
                 theme.fromTag(clipboard);

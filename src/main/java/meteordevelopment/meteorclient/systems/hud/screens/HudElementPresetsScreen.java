@@ -13,7 +13,7 @@ import meteordevelopment.meteorclient.gui.widgets.pressable.WPlus;
 import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 public class HudElementPresetsScreen extends WindowScreen {
     private final HudElementInfo<?> info;
@@ -37,7 +37,7 @@ public class HudElementPresetsScreen extends WindowScreen {
 
         enterAction = () -> {
             Hud.get().add(firstPreset, x, y);
-            close();
+            onClose();
         };
     }
 
@@ -60,7 +60,7 @@ public class HudElementPresetsScreen extends WindowScreen {
             WPlus add = l.add(theme.plus()).expandCellX().right().widget();
             add.action = () -> {
                 Hud.get().add(preset, x, y);
-                close();
+                onClose();
             };
 
             if (firstPreset == null) firstPreset = preset;
@@ -68,7 +68,7 @@ public class HudElementPresetsScreen extends WindowScreen {
     }
 
     @Override
-    protected void onRenderBefore(DrawContext drawContext, float delta) {
+    protected void onRenderBefore(GuiGraphics drawContext, float delta) {
         HudEditorScreen.renderElements(drawContext);
     }
 }

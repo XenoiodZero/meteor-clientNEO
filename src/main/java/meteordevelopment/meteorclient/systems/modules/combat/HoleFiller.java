@@ -24,17 +24,16 @@ import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.meteorclient.utils.world.Dir;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.TntEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -222,11 +221,11 @@ public class HoleFiller extends Module {
         .build()
     );
 
-    private final List<PlayerEntity> targets = new ArrayList<>();
+    private final List<Player> targets = new ArrayList<>();
     private final List<Hole> holes = new ArrayList<>();
 
-    private final BlockPos.Mutable testPos = new BlockPos.Mutable();
-    private final Box box = new Box(0, 0, 0, 0, 0, 0);
+    private final BlockPos.MutableBlockPos testPos = new BlockPos.MutableBlockPos();
+    private final AABB box = new AABB(0, 0, 0, 0, 0, 0);
     private int timer;
 
     public HoleFiller() {
@@ -243,7 +242,7 @@ public class HoleFiller extends Module {
         if (smart.get()) setTargets();
         holes.clear();
 
-        FindItemResult block = InvUtils.findInHotbar(itemStack -> blocks.get().contains(Block.getBlockFromItem(itemStack.getItem())));
+        FindItemResult block = InvUtils.findInHotbar(itemStack -> blocks.get().contains(Block.byItem(itemStack.getItem())));
         if (!block.found()) return;
 
         BlockIterator.register(searchRadius.get(), searchRadius.get(), (blockPos, blockState) -> {
@@ -255,16 +254,16 @@ public class HoleFiller extends Module {
             for (Direction direction : Direction.values()) {
                 if (direction == Direction.UP) continue;
 
-                BlockState state = mc.world.getBlockState(blockPos.offset(direction));
+                BlockState state = mc.level.getBlockState(blockPos.relative(direction));
 
                 if (state.getBlock() == Blocks.BEDROCK) bedrock++;
                 else if (state.getBlock() == Blocks.OBSIDIAN) obsidian++;
                 else if (direction == Direction.DOWN) return;
-                else if (validHole(blockPos.offset(direction)) && air == null) {
+                else if (validHole(blockPos.relative(direction)) && air == null) {
                     for (Direction dir : Direction.values()) {
                         if (dir == direction.getOpposite() || dir == Direction.UP) continue;
 
-                        BlockState blockState1 = mc.world.getBlockState(blockPos.offset(direction).offset(dir));
+                        BlockState blockState1 = mc.level.getBlockState(blockPos.relative(direction).relative(dir));
 
                         if (blockState1.getBlock() == Blocks.BEDROCK) bedrock++;
                         else if (blockState1.getBlock() == Blocks.OBSIDIAN) obsidian++;
@@ -317,20 +316,20 @@ public class HoleFiller extends Module {
     private boolean validHole(BlockPos pos) {
         testPos.set(pos);
 
-        if (mc.player.getBlockPos().equals(testPos)) return false;
+        if (mc.player.blockPosition().equals(testPos)) return false;
         if (distance(mc.player, testPos, false) > placeRange.get()) return false;
-        if (mc.world.getBlockState(testPos).getBlock() == Blocks.COBWEB) return false;
+        if (mc.level.getBlockState(testPos).getBlock() == Blocks.COBWEB) return false;
 
-        if (((AbstractBlockAccessor) mc.world.getBlockState(testPos).getBlock()).isCollidable()) return false;
-        testPos.add(0, 1, 0);
-        if (((AbstractBlockAccessor) mc.world.getBlockState(testPos).getBlock()).isCollidable()) return false;
-        testPos.add(0, -1, 0);
+        if (((AbstractBlockAccessor) mc.level.getBlockState(testPos).getBlock()).isCollidable()) return false;
+        testPos.offset(0, 1, 0);
+        if (((AbstractBlockAccessor) mc.level.getBlockState(testPos).getBlock()).isCollidable()) return false;
+        testPos.offset(0, -1, 0);
 
         ((IBox) box).set(pos);
-        if (!mc.world.getOtherEntities(null, box, entity
-            -> entity instanceof PlayerEntity
-            || entity instanceof TntEntity
-            || entity instanceof EndCrystalEntity).isEmpty()) return false;
+        if (!mc.level.getEntities((net.minecraft.world.entity.Entity) null, box, entity
+            -> entity instanceof Player
+            || entity instanceof PrimedTnt
+            || entity instanceof EndCrystal).isEmpty()) return false;
 
         if (!smart.get() || forceFill.get().isPressed()) return true;
 
@@ -342,26 +341,26 @@ public class HoleFiller extends Module {
     private void setTargets() {
         targets.clear();
 
-        for (PlayerEntity player : mc.world.getPlayers()) {
-            if (player.squaredDistanceTo(mc.player) > Math.pow(targetRange.get(), 2) ||
+        for (Player player : mc.level.players()) {
+            if (player.distanceToSqr(mc.player) > Math.pow(targetRange.get(), 2) ||
                 player.isCreative() ||
                 player == mc.player ||
-                player.isDead() ||
+                player.isDeadOrDying() ||
                 !Friends.get().shouldAttack(player) ||
                 (ignoreSafe.get() && isSurrounded(player)) ||
-                (onlyMoving.get() && (player.getX() - player.prevX != 0 || player.getY() - player.prevY != 0 || player.getZ() - player.prevZ != 0))
+                (onlyMoving.get() && (player.getX() - player.xo != 0 || player.getY() - player.yo != 0 || player.getZ() - player.zo != 0))
             ) continue;
 
             targets.add(player);
         }
     }
 
-    private boolean isSurrounded(PlayerEntity target) {
+    private boolean isSurrounded(Player target) {
         for (Direction dir : Direction.values()) {
             if (dir == Direction.UP || dir == Direction.DOWN) continue;
 
-            testPos.set(target.getBlockPos().offset(dir));
-            Block block = mc.world.getBlockState(testPos).getBlock();
+            testPos.set(target.blockPosition().relative(dir));
+            Block block = mc.level.getBlockState(testPos).getBlock();
             if (block != Blocks.OBSIDIAN &&
                 block != Blocks.BEDROCK &&
                 block != Blocks.RESPAWN_ANCHOR &&
@@ -372,15 +371,15 @@ public class HoleFiller extends Module {
         return true;
     }
 
-    private double distance(PlayerEntity player, BlockPos pos, boolean feet) {
-        Vec3d testVec = player.getPos();
+    private double distance(Player player, BlockPos pos, boolean feet) {
+        Vec3 testVec = player.position();
         if (!feet) testVec.add(0, player.getEyeHeight(mc.player.getPose()), 0);
 
         else if (predict.get()) {
             testVec.add(
-                player.getX() - player.prevX,
-                player.getY() - player.prevY,
-                player.getZ() - player.prevZ
+                player.getX() - player.xo,
+                player.getY() - player.yo,
+                player.getZ() - player.zo
             );
         }
 
@@ -392,7 +391,7 @@ public class HoleFiller extends Module {
     }
 
     private static class Hole {
-        private final BlockPos.Mutable blockPos = new BlockPos.Mutable();
+        private final BlockPos.MutableBlockPos blockPos = new BlockPos.MutableBlockPos();
         private final byte exclude;
 
         public Hole(BlockPos blockPos, byte exclude) {

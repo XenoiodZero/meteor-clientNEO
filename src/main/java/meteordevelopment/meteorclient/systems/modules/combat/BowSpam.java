@@ -14,8 +14,8 @@ import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.item.ArrowItem;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.ArrowItem;
+import net.minecraft.world.item.Items;
 
 public class BowSpam extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -56,23 +56,23 @@ public class BowSpam extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (!mc.player.getAbilities().creativeMode && !InvUtils.find(itemStack -> itemStack.getItem() instanceof ArrowItem).found())
+        if (!mc.player.getAbilities().instabuild && !InvUtils.find(itemStack -> itemStack.getItem() instanceof ArrowItem).found())
             return;
 
-        if (!onlyWhenHoldingRightClick.get() || mc.options.useKey.isPressed()) {
-            boolean isBow = mc.player.getMainHandStack().getItem() == Items.BOW;
+        if (!onlyWhenHoldingRightClick.get() || mc.options.keyUse.isDown()) {
+            boolean isBow = mc.player.getMainHandItem().getItem() == Items.BOW;
             if (!isBow && wasBow) setPressed(false);
 
             wasBow = isBow;
             if (!isBow) return;
 
-            if (mc.player.getItemUseTime() >= charge.get()) {
-                mc.interactionManager.stopUsingItem(mc.player);
+            if (mc.player.getTicksUsingItem() >= charge.get()) {
+                mc.gameMode.releaseUsingItem(mc.player);
             } else {
                 setPressed(true);
             }
 
-            wasHoldingRightClick = mc.options.useKey.isPressed();
+            wasHoldingRightClick = mc.options.keyUse.isDown();
         } else {
             if (wasHoldingRightClick) {
                 setPressed(false);
@@ -82,6 +82,6 @@ public class BowSpam extends Module {
     }
 
     private void setPressed(boolean pressed) {
-        mc.options.useKey.setPressed(pressed);
+        mc.options.keyUse.setDown(pressed);
     }
 }

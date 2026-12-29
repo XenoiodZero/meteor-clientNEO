@@ -15,9 +15,9 @@ public class GameRendererTransformer extends AsmTransformer {
     private final MethodInfo getFovMethod;
 
     public GameRendererTransformer() {
-        super(mapClassName("net/minecraft/class_757"));
+        super(mapClassName("net/minecraft/client/renderer/GameRenderer"));
 
-        getFovMethod = new MethodInfo("net/minecraft/class_4184", null, new Descriptor("Lnet/minecraft/class_4184;", "F", "Z", "D"), true);
+        getFovMethod = new MethodInfo("net/minecraft/client/renderer/GameRenderer", "getFov", new Descriptor("Lnet/minecraft/client/Camera;", "F", "Z", "D"), false);
     }
 
     @Override

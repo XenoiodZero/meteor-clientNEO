@@ -24,7 +24,7 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
 
 import static meteordevelopment.meteorclient.utils.Utils.getWindowWidth;
 
@@ -136,7 +136,7 @@ public class ModuleScreen extends WindowScreen {
 
     @Override
     public boolean fromClipboard() {
-        NbtCompound clipboard = NbtUtils.fromClipboard(module.toTag());
+        CompoundTag clipboard = NbtUtils.fromClipboard(module.toTag());
 
         if (clipboard != null) {
             module.fromTag(clipboard);

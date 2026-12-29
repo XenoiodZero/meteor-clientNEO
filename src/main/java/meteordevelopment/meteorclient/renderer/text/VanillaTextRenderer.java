@@ -6,12 +6,12 @@
 package meteordevelopment.meteorclient.renderer.text;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.font.TextRenderer.TextLayerType;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.gui.Font.DisplayMode;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 
@@ -20,10 +20,10 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 public class VanillaTextRenderer implements TextRenderer {
     public static final VanillaTextRenderer INSTANCE = new VanillaTextRenderer();
 
-    private final BufferAllocator buffer = new BufferAllocator(2048);
-    private final VertexConsumerProvider.Immediate immediate = VertexConsumerProvider.immediate(buffer);
+    private final ByteBufferBuilder buffer = new ByteBufferBuilder(2048);
+    private final MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(buffer);
 
-    private final MatrixStack matrices = new MatrixStack();
+    private final PoseStack matrices = new PoseStack();
     private final Matrix4f emptyMatrix = new Matrix4f();
 
     public double scale = 2;
@@ -46,12 +46,12 @@ public class VanillaTextRenderer implements TextRenderer {
         if (text.isEmpty()) return 0;
 
         if (length != text.length()) text = text.substring(0, length);
-        return (mc.textRenderer.getWidth(text) + (shadow ? 1 : 0)) * scale;
+        return (mc.font.width(text) + (shadow ? 1 : 0)) * scale;
     }
 
     @Override
     public double getHeight(boolean shadow) {
-        return (mc.textRenderer.fontHeight + (shadow ? 1 : 0)) * scale;
+        return (mc.font.lineHeight + (shadow ? 1 : 0)) * scale;
     }
 
     @Override
@@ -75,14 +75,14 @@ public class VanillaTextRenderer implements TextRenderer {
 
         Matrix4f matrix = emptyMatrix;
         if (scaleIndividually) {
-            matrices.push();
+            matrices.pushPose();
             matrices.scale((float) scale, (float) scale, 1);
-            matrix = matrices.peek().getPositionMatrix();
+            matrix = matrices.last().pose();
         }
 
-        double x2 = mc.textRenderer.draw(text, (float) (x / scale), (float) (y / scale), color.getPacked(), shadow, matrix, immediate, TextLayerType.NORMAL, 0, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+        double x2 = mc.font.drawInBatch(text, (float) (x / scale), (float) (y / scale), color.getPacked(), shadow, matrix, immediate, DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
 
-        if (scaleIndividually) matrices.pop();
+        if (scaleIndividually) matrices.popPose();
 
         color.a = preA;
 
@@ -96,18 +96,18 @@ public class VanillaTextRenderer implements TextRenderer {
     }
 
     @Override
-    public void end(MatrixStack matrices) {
+    public void end(PoseStack matrices) {
         if (!building) throw new RuntimeException("VanillaTextRenderer.end() called without calling begin()");
 
         Matrix4fStack matrixStack = RenderSystem.getModelViewStack();
 
         RenderSystem.disableDepthTest();
         matrixStack.pushMatrix();
-        if (matrices != null) matrixStack.mul(matrices.peek().getPositionMatrix());
+        if (matrices != null) matrixStack.mul(matrices.last().pose());
         if (!scaleIndividually) matrixStack.scale((float) scale, (float) scale, 1);
         RenderSystem.applyModelViewMatrix();
 
-        immediate.draw();
+        immediate.endBatch();
 
         matrixStack.popMatrix();
         RenderSystem.enableDepthTest();

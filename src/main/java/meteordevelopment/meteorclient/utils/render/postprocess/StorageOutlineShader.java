@@ -2,7 +2,7 @@ package meteordevelopment.meteorclient.utils.render.postprocess;
 
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.StorageESP;
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 
 public class StorageOutlineShader extends PostProcessShader {
     private static StorageESP storageESP;
@@ -14,7 +14,7 @@ public class StorageOutlineShader extends PostProcessShader {
     @Override
     protected void preDraw() {
         framebuffer.clear(false);
-        framebuffer.beginWrite(false);
+        framebuffer.bindWrite(false);
     }
 
     @Override

@@ -18,12 +18,11 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.block.Block;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
@@ -181,11 +180,11 @@ public class BaritonePathManager implements IPathManager {
             if (timer <= 0) {
                 timer = 20;
 
-                Vec3d pos = mc.player.getPos();
+                Vec3 pos = mc.player.position();
                 float theta = (float) Math.toRadians(yaw);
 
-                x = (int) Math.floor(pos.x - (double) MathHelper.sin(theta) * 100);
-                z = (int) Math.floor(pos.z + (double) MathHelper.cos(theta) * 100);
+                x = (int) Math.floor(pos.x - (double) Mth.sin(theta) * 100);
+                z = (int) Math.floor(pos.z + (double) Mth.cos(theta) * 100);
             }
 
             timer--;

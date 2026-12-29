@@ -15,10 +15,9 @@ import meteordevelopment.meteorclient.systems.modules.combat.AutoTotem;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import java.util.List;
 
 public class AutoReplenish extends Module {
@@ -82,30 +81,30 @@ public class AutoReplenish extends Module {
     public void onActivate() {
         fillItems();
         tickDelayLeft = tickDelay.get();
-        prevHadOpenScreen = mc.currentScreen != null;
+        prevHadOpenScreen = mc.screen != null;
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.currentScreen == null && prevHadOpenScreen) {
+        if (mc.screen == null && prevHadOpenScreen) {
             fillItems();
         }
 
-        prevHadOpenScreen = mc.currentScreen != null;
-        if (mc.player.currentScreenHandler.getStacks().size() != 46 || mc.currentScreen != null) return;
+        prevHadOpenScreen = mc.screen != null;
+        if (mc.player.containerMenu.getItems().size() != 46 || mc.screen != null) return;
 
         if (tickDelayLeft <= 0) {
             tickDelayLeft = tickDelay.get();
 
             // Hotbar
             for (int i = 0; i < 9; i++) {
-                ItemStack stack = mc.player.getInventory().getStack(i);
+                ItemStack stack = mc.player.getInventory().getItem(i);
                 checkSlot(i, stack);
             }
 
             // Offhand
             if (offhand.get() && !Modules.get().get(AutoTotem.class).isLocked()) {
-                ItemStack stack = mc.player.getOffHandStack();
+                ItemStack stack = mc.player.getOffhandItem();
                 checkSlot(SlotUtils.OFFHAND, stack);
             }
         }
@@ -144,10 +143,10 @@ public class AutoReplenish extends Module {
         int slot = -1;
         int count = 0;
 
-        for (int i = mc.player.getInventory().size() - 2; i >= (searchHotbar.get() ? 0 : 9); i--) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+        for (int i = mc.player.getInventory().getContainerSize() - 2; i >= (searchHotbar.get() ? 0 : 9); i--) {
+            ItemStack stack = mc.player.getInventory().getItem(i);
 
-            if (i != excludedSlot && stack.getItem() == itemStack.getItem() && ItemStack.areItemsAndComponentsEqual(itemStack, stack)) {
+            if (i != excludedSlot && stack.getItem() == itemStack.getItem() && ItemStack.isSameItemSameComponents(itemStack, stack)) {
                 if (stack.getCount() > count) {
                     slot = i;
                     count = stack.getCount();
@@ -166,10 +165,10 @@ public class AutoReplenish extends Module {
 
     private void fillItems() {
         for (int i = 0; i < 9; i++) {
-            setItem(i, mc.player.getInventory().getStack(i));
+            setItem(i, mc.player.getInventory().getItem(i));
         }
 
-        setItem(SlotUtils.OFFHAND, mc.player.getOffHandStack());
+        setItem(SlotUtils.OFFHAND, mc.player.getOffhandItem());
     }
 
     private ItemStack getItem(int slot) {
@@ -184,7 +183,7 @@ public class AutoReplenish extends Module {
         ItemStack s = items[slot];
         ((ItemStackAccessor) (Object) s).setItem(stack.getItem());
         s.setCount(stack.getCount());
-        s.applyComponentsFrom(stack.getComponents());
+        s.applyComponents(stack.getComponents());
         if (stack.isEmpty()) ((ItemStackAccessor) (Object) s).setItem(Items.AIR);
     }
 }

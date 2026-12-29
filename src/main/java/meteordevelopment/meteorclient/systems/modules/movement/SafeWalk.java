@@ -17,6 +17,6 @@ public class SafeWalk extends Module {
 
     @EventHandler
     private void onClipAtLedge(ClipAtLedgeEvent event) {
-        if (!mc.player.isSneaking()) event.setClip(true);
+        if (!mc.player.isShiftKeyDown()) event.setClip(true);
     }
 }

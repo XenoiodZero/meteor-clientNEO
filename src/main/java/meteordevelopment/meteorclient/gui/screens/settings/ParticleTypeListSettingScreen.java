@@ -9,15 +9,14 @@ import meteordevelopment.meteorclient.gui.GuiTheme;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.utils.misc.Names;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleType;
-import net.minecraft.registry.Registries;
-
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.List;
 
 public class ParticleTypeListSettingScreen extends RegistryListSettingScreen<ParticleType<?>> {
     public ParticleTypeListSettingScreen(GuiTheme theme, Setting<List<ParticleType<?>>> setting) {
-        super(theme, "Select Particles", setting, setting.get(), Registries.PARTICLE_TYPE);
+        super(theme, "Select Particles", setting, setting.get(), BuiltInRegistries.PARTICLE_TYPE);
     }
 
     @Override
@@ -32,6 +31,6 @@ public class ParticleTypeListSettingScreen extends RegistryListSettingScreen<Par
 
     @Override
     protected boolean skipValue(ParticleType<?> value) {
-        return !(value instanceof ParticleEffect);
+        return !(value instanceof ParticleOptions);
     }
 }

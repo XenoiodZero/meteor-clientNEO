@@ -19,14 +19,14 @@ import meteordevelopment.meteorclient.utils.player.*;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public class AnchorAura extends Module {
@@ -225,8 +225,8 @@ public class AnchorAura extends Module {
 
     private int placeDelayLeft;
     private int breakDelayLeft;
-    private PlayerEntity target;
-    private final BlockPos.Mutable mutable = new BlockPos.Mutable();
+    private Player target;
+    private final BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
 
     public AnchorAura() {
         super(Categories.Combat, "anchor-aura", "Automatically places and breaks Respawn Anchors to harm entities.");
@@ -241,7 +241,7 @@ public class AnchorAura extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.world.getDimension().respawnAnchorWorks()) {
+        if (mc.level.dimensionType().respawnAnchorWorks()) {
             error("You are in the Nether... disabling.");
             toggle();
             return;
@@ -261,23 +261,23 @@ public class AnchorAura extends Module {
         if (!anchor.found() || !glowStone.found()) return;
 
         if (breakDelayLeft >= breakDelay.get()) {
-            BlockPos breakPos = findBreakPos(target.getBlockPos());
+            BlockPos breakPos = findBreakPos(target.blockPosition());
             if (breakPos != null) {
                 breakDelayLeft = 0;
 
                 if (rotationMode.get() == RotationMode.Both || rotationMode.get() == RotationMode.Break) {
-                    BlockPos immutableBreakPos = breakPos.toImmutable();
+                    BlockPos immutableBreakPos = breakPos.immutable();
                     Rotations.rotate(Rotations.getYaw(breakPos), Rotations.getPitch(breakPos), 50, () -> breakAnchor(immutableBreakPos, anchor, glowStone));
                 } else breakAnchor(breakPos, anchor, glowStone);
             }
         }
 
         if (placeDelayLeft >= placeDelay.get() && place.get()) {
-            BlockPos placePos = findPlacePos(target.getBlockPos());
+            BlockPos placePos = findPlacePos(target.blockPosition());
 
             if (placePos != null) {
                 placeDelayLeft = 0;
-                BlockUtils.place(placePos.toImmutable(), anchor, (rotationMode.get() == RotationMode.Place || rotationMode.get() == RotationMode.Both), 50);
+                BlockUtils.place(placePos.immutable(), anchor, (rotationMode.get() == RotationMode.Place || rotationMode.get() == RotationMode.Both), 50);
             }
         }
 
@@ -290,14 +290,14 @@ public class AnchorAura extends Module {
         if (target == null) return;
 
         if (renderPlace.get()) {
-            BlockPos placePos = findPlacePos(target.getBlockPos());
+            BlockPos placePos = findPlacePos(target.blockPosition());
             if (placePos == null) return;
 
             event.renderer.box(placePos, placeSideColor.get(), placeLineColor.get(), shapeMode.get(), 0);
         }
 
         if (renderBreak.get()) {
-            BlockPos breakPos = findBreakPos(target.getBlockPos());
+            BlockPos breakPos = findBreakPos(target.blockPosition());
             if (breakPos == null) return;
 
             event.renderer.box(breakPos, breakSideColor.get(), breakLineColor.get(), shapeMode.get(), 0);
@@ -352,40 +352,40 @@ public class AnchorAura extends Module {
     }
 
     private boolean getDamagePlace(BlockPos pos) {
-        return placeMode.get() == Safety.Suicide || DamageUtils.bedDamage(mc.player, pos.toCenterPos()) <= maxDamage.get();
+        return placeMode.get() == Safety.Suicide || DamageUtils.bedDamage(mc.player, pos.getCenter()) <= maxDamage.get();
     }
 
     private boolean getDamageBreak(BlockPos pos) {
-        return breakMode.get() == Safety.Suicide || DamageUtils.anchorDamage(mc.player, pos.toCenterPos()) <= maxDamage.get();
+        return breakMode.get() == Safety.Suicide || DamageUtils.anchorDamage(mc.player, pos.getCenter()) <= maxDamage.get();
     }
 
     private boolean isValidPlace(BlockPos origin, int xOffset, int yOffset, int zOffset) {
     	BlockUtils.mutateAround(mutable, origin, xOffset, yOffset, zOffset);
-        return Math.sqrt(mc.player.getBlockPos().getSquaredDistance(mutable)) <= placeRange.get() && getDamagePlace(mutable) && BlockUtils.canPlace(mutable);
+        return Math.sqrt(mc.player.blockPosition().distSqr(mutable)) <= placeRange.get() && getDamagePlace(mutable) && BlockUtils.canPlace(mutable);
     }
 
     private boolean isValidBreak(BlockPos origin, int xOffset, int yOffset, int zOffset) {
     	BlockUtils.mutateAround(mutable, origin, xOffset, yOffset, zOffset);
-        return mc.world.getBlockState(mutable).getBlock() == Blocks.RESPAWN_ANCHOR && Math.sqrt(mc.player.getBlockPos().getSquaredDistance(mutable)) <= breakRange.get() && getDamageBreak(mutable);
+        return mc.level.getBlockState(mutable).getBlock() == Blocks.RESPAWN_ANCHOR && Math.sqrt(mc.player.blockPosition().distSqr(mutable)) <= breakRange.get() && getDamageBreak(mutable);
     }
 
     private void breakAnchor(BlockPos pos, FindItemResult anchor, FindItemResult glowStone) {
-        if (pos == null || mc.world.getBlockState(pos).getBlock() != Blocks.RESPAWN_ANCHOR) return;
+        if (pos == null || mc.level.getBlockState(pos).getBlock() != Blocks.RESPAWN_ANCHOR) return;
 
-        mc.player.setSneaking(false);
+        mc.player.setShiftKeyDown(false);
 
         if (glowStone.isOffhand()) {
-            mc.interactionManager.interactBlock(mc.player, Hand.OFF_HAND, new BlockHitResult(new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), Direction.UP, pos, true));
+            mc.gameMode.useItemOn(mc.player, InteractionHand.OFF_HAND, new BlockHitResult(new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), Direction.UP, pos, true));
         } else {
             InvUtils.swap(glowStone.slot(), true);
-            mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, new BlockHitResult(new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), Direction.UP, pos, true));
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), Direction.UP, pos, true));
         }
 
         if (anchor.isOffhand()) {
-            mc.interactionManager.interactBlock(mc.player, Hand.OFF_HAND, new BlockHitResult(new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), Direction.UP, pos, true));
+            mc.gameMode.useItemOn(mc.player, InteractionHand.OFF_HAND, new BlockHitResult(new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), Direction.UP, pos, true));
         } else {
             InvUtils.swap(anchor.slot(), true);
-            mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, new BlockHitResult(new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), Direction.UP, pos, true));
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), Direction.UP, pos, true));
         }
 
         InvUtils.swapBack();

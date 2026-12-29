@@ -15,8 +15,8 @@ import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 public class EntitySpeed extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -54,11 +54,11 @@ public class EntitySpeed extends Module {
 
         // Check for onlyOnGround and inWater
         LivingEntity entity = event.entity;
-        if (onlyOnGround.get() && !entity.isOnGround()) return;
-        if (!inWater.get() && entity.isTouchingWater()) return;
+        if (onlyOnGround.get() && !entity.onGround()) return;
+        if (!inWater.get() && entity.isInWater()) return;
 
         // Set horizontal velocity
-        Vec3d vel = PlayerUtils.getHorizontalVelocity(speed.get());
+        Vec3 vel = PlayerUtils.getHorizontalVelocity(speed.get());
         ((IVec3d) event.movement).setXZ(vel.x, vel.z);
     }
 }

@@ -19,8 +19,7 @@ import meteordevelopment.meteorclient.systems.profiles.Profile;
 import meteordevelopment.meteorclient.systems.profiles.Profiles;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
-import net.minecraft.client.gui.screen.Screen;
-
+import net.minecraft.client.gui.screens.Screen;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -136,7 +135,7 @@ public class ProfilesTab extends Tab {
                 if (isNew) Profiles.get().add(profile);
                 else Profiles.get().save();
 
-                close();
+                onClose();
             };
 
             enterAction = save.action;

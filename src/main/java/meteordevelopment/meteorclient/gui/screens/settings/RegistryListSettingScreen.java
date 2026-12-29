@@ -14,9 +14,8 @@ import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WPressable;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.registry.Registry;
-import net.minecraft.util.Pair;
-
+import net.minecraft.core.Registry;
+import net.minecraft.util.Tuple;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -65,7 +64,7 @@ public abstract class RegistryListSettingScreen<T> extends WindowScreen {
 
             int words = Utils.searchInWords(getValueName(t), filterText);
             int diff = Utils.searchLevenshteinDefault(getValueName(t), filterText, false);
-            if (words > 0 || diff <= getValueName(t).length() / 2) pairs.add(new Pair<>(t, -diff));
+            if (words > 0 || diff <= getValueName(t).length() / 2) pairs.add(new Tuple<>(t, -diff));
         }), true, t -> {
             addValue(registry, t);
 
@@ -82,7 +81,7 @@ public abstract class RegistryListSettingScreen<T> extends WindowScreen {
 
                 int words = Utils.searchInWords(getValueName(value), filterText);
                 int diff = Utils.searchLevenshteinDefault(getValueName(value), filterText, false);
-                if (words > 0 || diff <= getValueName(value).length() / 2) pairs.add(new Pair<>(value, -diff));
+                if (words > 0 || diff <= getValueName(value).length() / 2) pairs.add(new Tuple<>(value, -diff));
             }
         }, false, t -> {
             removeValue(registry, t);
@@ -110,7 +109,7 @@ public abstract class RegistryListSettingScreen<T> extends WindowScreen {
         }
     }
 
-    private WTable abc(Consumer<List<Pair<T, Integer>>> addValues, boolean isLeft, Consumer<T> buttonAction) {
+    private WTable abc(Consumer<List<Tuple<T, Integer>>> addValues, boolean isLeft, Consumer<T> buttonAction) {
         // Create
         Cell<WTable> cell = this.table.add(theme.table()).top();
         WTable table = cell.widget();
@@ -127,10 +126,10 @@ public abstract class RegistryListSettingScreen<T> extends WindowScreen {
         };
 
         // Sort
-        List<Pair<T, Integer>> values = new ArrayList<>();
+        List<Tuple<T, Integer>> values = new ArrayList<>();
         addValues.accept(values);
-        if (!filterText.isEmpty()) values.sort(Comparator.comparingInt(value -> -value.getRight()));
-        for (Pair<T, Integer> pair : values) forEach.accept(pair.getLeft());
+        if (!filterText.isEmpty()) values.sort(Comparator.comparingInt(value -> -value.getB()));
+        for (Tuple<T, Integer> pair : values) forEach.accept(pair.getA());
 
         if (!table.cells.isEmpty()) cell.expandX();
 

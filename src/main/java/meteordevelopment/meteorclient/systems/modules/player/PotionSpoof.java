@@ -13,18 +13,17 @@ import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.registry.Registries;
-
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import java.util.List;
 
-import static net.minecraft.entity.effect.StatusEffects.*;
+import static net.minecraft.world.effect.MobEffects.*;
 
 public class PotionSpoof extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
 
-    private final Setting<Reference2IntMap<StatusEffect>> spoofPotions = sgGeneral.add(new StatusEffectAmplifierMapSetting.Builder()
+    private final Setting<Reference2IntMap<MobEffect>> spoofPotions = sgGeneral.add(new StatusEffectAmplifierMapSetting.Builder()
         .name("spoofed-potions")
         .description("Potions to add.")
         .defaultValue(Utils.createStatusEffectMap())
@@ -38,12 +37,12 @@ public class PotionSpoof extends Module {
         .build()
     );
 
-    private final Setting<List<StatusEffect>> antiPotion = sgGeneral.add(new StatusEffectListSetting.Builder()
+    private final Setting<List<MobEffect>> antiPotion = sgGeneral.add(new StatusEffectListSetting.Builder()
         .name("blocked-potions")
         .description("Potions to block.")
         .defaultValue(
             LEVITATION.value(),
-            JUMP_BOOST.value(),
+            JUMP.value(),
             SLOW_FALLING.value(),
             DOLPHINS_GRACE.value()
         )
@@ -67,29 +66,29 @@ public class PotionSpoof extends Module {
     public void onDeactivate() {
         if (!clearEffects.get() || !Utils.canUpdate()) return;
 
-        for (Reference2IntMap.Entry<StatusEffect> entry : spoofPotions.get().reference2IntEntrySet()) {
+        for (Reference2IntMap.Entry<MobEffect> entry : spoofPotions.get().reference2IntEntrySet()) {
             if (entry.getIntValue() <= 0) continue;
-            if (mc.player.hasStatusEffect(Registries.STATUS_EFFECT.getEntry(entry.getKey()))) mc.player.removeStatusEffect(Registries.STATUS_EFFECT.getEntry(entry.getKey()));
+            if (mc.player.hasEffect(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(entry.getKey()))) mc.player.removeEffect(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(entry.getKey()));
         }
     }
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        for (Reference2IntMap.Entry<StatusEffect> entry : spoofPotions.get().reference2IntEntrySet()) {
+        for (Reference2IntMap.Entry<MobEffect> entry : spoofPotions.get().reference2IntEntrySet()) {
             int level = entry.getIntValue();
             if (level <= 0) continue;
 
-            if (mc.player.hasStatusEffect(Registries.STATUS_EFFECT.getEntry(entry.getKey()))) {
-                StatusEffectInstance instance = mc.player.getStatusEffect(Registries.STATUS_EFFECT.getEntry(entry.getKey()));
+            if (mc.player.hasEffect(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(entry.getKey()))) {
+                MobEffectInstance instance = mc.player.getEffect(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(entry.getKey()));
                 ((StatusEffectInstanceAccessor) instance).setAmplifier(level - 1);
                 if (instance.getDuration() < effectDuration.get()) ((StatusEffectInstanceAccessor) instance).setDuration(effectDuration.get());
             } else {
-                mc.player.addStatusEffect(new StatusEffectInstance(Registries.STATUS_EFFECT.getEntry(entry.getKey()), effectDuration.get(), level - 1));
+                mc.player.addEffect(new MobEffectInstance(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(entry.getKey()), effectDuration.get(), level - 1));
             }
         }
     }
 
-    public boolean shouldBlock(StatusEffect effect) {
+    public boolean shouldBlock(MobEffect effect) {
         return isActive() && antiPotion.get().contains(effect);
     }
 }

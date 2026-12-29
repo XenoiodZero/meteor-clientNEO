@@ -31,7 +31,7 @@ public class Strafe extends SpeedMode {
                     speed = 1.18f * getDefaultSpeed() - 0.01;
                 }
             case 1: //Jump
-                if (!PlayerUtils.isMoving() || !mc.player.isOnGround()) break;
+                if (!PlayerUtils.isMoving() || !mc.player.onGround()) break;
 
                 ((IVec3d) event.movement).setY(getHop(0.40123128));
                 speed *= settings.ncpSpeed.get();
@@ -39,7 +39,7 @@ public class Strafe extends SpeedMode {
                 break;
             case 2: speed = distance - 0.76 * (distance - getDefaultSpeed()); stage++; break; //Slowdown after jump
             case 3: //Reset on collision or predict and update speed
-                if (!mc.world.isSpaceEmpty(mc.player.getBoundingBox().offset(0.0, mc.player.getVelocity().y, 0.0)) || mc.player.verticalCollision && stage > 0) {
+                if (!mc.level.noCollision(mc.player.getBoundingBox().move(0.0, mc.player.getDeltaMovement().y, 0.0)) || mc.player.verticalCollision && stage > 0) {
                     stage = 0;
                 }
                 speed = distance - (distance / 159.0);
@@ -71,9 +71,9 @@ public class Strafe extends SpeedMode {
     }
 
     private Vector2d transformStrafe(double speed) {
-        float forward = mc.player.input.movementForward;
-        float side = mc.player.input.movementSideways;
-        float yaw = mc.player.prevYaw + (mc.player.getYaw() - mc.player.prevYaw) * mc.getRenderTickCounter().getTickDelta(true);
+        float forward = mc.player.input.forwardImpulse;
+        float side = mc.player.input.leftImpulse;
+        float yaw = mc.player.yRotO + (mc.player.getYRot() - mc.player.yRotO) * mc.getTimer().getGameTimeDeltaPartialTick(true);
 
         double velX, velZ;
 
@@ -106,6 +106,6 @@ public class Strafe extends SpeedMode {
 
     @Override
     public void onTick() {
-        distance = Math.sqrt((mc.player.getX() - mc.player.prevX) * (mc.player.getX() - mc.player.prevX) + (mc.player.getZ() - mc.player.prevZ) * (mc.player.getZ() - mc.player.prevZ));
+        distance = Math.sqrt((mc.player.getX() - mc.player.xo) * (mc.player.getX() - mc.player.xo) + (mc.player.getZ() - mc.player.zo) * (mc.player.getZ() - mc.player.zo));
     }
 }

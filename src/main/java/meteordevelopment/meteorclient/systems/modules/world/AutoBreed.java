@@ -12,11 +12,10 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.util.Hand;
-
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Animal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -43,10 +42,10 @@ public class AutoBreed extends Module {
         .build()
     );
 
-    private final Setting<Hand> hand = sgGeneral.add(new EnumSetting.Builder<Hand>()
+    private final Setting<InteractionHand> hand = sgGeneral.add(new EnumSetting.Builder<InteractionHand>()
         .name("hand-for-breeding")
         .description("The hand to use for breeding.")
-        .defaultValue(Hand.MAIN_HAND)
+        .defaultValue(InteractionHand.MAIN_HAND)
         .build()
     );
 
@@ -70,8 +69,8 @@ public class AutoBreed extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        for (Entity entity : mc.world.getEntities()) {
-            if (!(entity instanceof AnimalEntity animal)) continue;
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof Animal animal)) continue;
 
             if (!entities.get().contains(animal.getType())
                 || !switch (mobAgeFilter.get()) {
@@ -81,12 +80,12 @@ public class AutoBreed extends Module {
             }
                 || animalsFed.contains(animal)
                 || !PlayerUtils.isWithin(animal, range.get())
-                || !animal.isBreedingItem(hand.get() == Hand.MAIN_HAND ? mc.player.getMainHandStack() : mc.player.getOffHandStack()))
+                || !animal.isFood(hand.get() == InteractionHand.MAIN_HAND ? mc.player.getMainHandItem() : mc.player.getOffhandItem()))
                 continue;
 
             Rotations.rotate(Rotations.getYaw(entity), Rotations.getPitch(entity), -100, () -> {
-                mc.interactionManager.interactEntity(mc.player, animal, hand.get());
-                mc.player.swingHand(hand.get());
+                mc.gameMode.interact(mc.player, animal, hand.get());
+                mc.player.swing(hand.get());
                 animalsFed.add(animal);
             });
 
