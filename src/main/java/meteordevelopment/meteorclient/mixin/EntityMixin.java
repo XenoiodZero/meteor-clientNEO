@@ -151,13 +151,13 @@ public abstract class EntityMixin {
         }
     }
 
-    @Redirect(method = "getBlockSpeedFactor", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getBlock()Lnet/minecraft/world/level/block/Block;"))
-    private Block getVelocityMultiplierGetBlockProxy(BlockState blockState) {
-        if ((Object) this != mc.player) return blockState.getBlock();
+    @ModifyExpressionValue(method = "getBlockSpeedFactor", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getBlock()Lnet/minecraft/world/level/block/Block;"))
+    private Block getVelocityMultiplierGetBlockProxy(Block original) {
+        if ((Object) this != mc.player) return original;
 
-        if (blockState.getBlock() == Blocks.SOUL_SAND && Modules.get().get(NoSlow.class).soulSand()) return Blocks.STONE;
-        if (blockState.getBlock() == Blocks.HONEY_BLOCK && Modules.get().get(NoSlow.class).honeyBlock()) return Blocks.STONE;
-        return blockState.getBlock();
+        if (original == Blocks.SOUL_SAND && Modules.get().get(NoSlow.class).soulSand()) return Blocks.STONE;
+        if (original == Blocks.HONEY_BLOCK && Modules.get().get(NoSlow.class).honeyBlock()) return Blocks.STONE;
+        return original;
     }
 
     @ModifyReturnValue(method = "isInvisibleTo(Lnet/minecraft/world/entity/player/Player;)Z", at = @At("RETURN"))

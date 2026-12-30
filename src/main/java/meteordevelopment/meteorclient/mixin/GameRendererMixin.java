@@ -130,15 +130,15 @@ public abstract class GameRendererMixin {
         return original;
     }
 
-    @Redirect(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;"))
-    private HitResult updateTargetedEntityEntityRayTraceProxy(Entity entity, double maxDistance, float tickDelta, boolean includeFluids) {
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;"))
+    private HitResult updateTargetedEntityEntityRayTraceProxy(Entity entity, double maxDistance, float tickDelta, boolean includeFluids, com.llamalad7.mixinextras.injector.wrapoperation.Operation<HitResult> original) {
         if (Modules.get().isActive(LiquidInteract.class)) {
-            HitResult result = entity.pick(maxDistance, tickDelta, includeFluids);
+            HitResult result = original.call(entity, maxDistance, tickDelta, includeFluids);
             if (result.getType() != HitResult.Type.MISS) return result;
 
-            return entity.pick(maxDistance, tickDelta, true);
+            return original.call(entity, maxDistance, tickDelta, true);
         }
-        return entity.pick(maxDistance, tickDelta, includeFluids);
+        return original.call(entity, maxDistance, tickDelta, includeFluids);
     }
 
     @Inject(method = "displayItemActivation", at = @At("HEAD"), cancellable = true)
